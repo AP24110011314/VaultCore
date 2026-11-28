@@ -19,3 +19,6 @@ spring:
 vaultcore:
   seed:
     enabled: true
+  security:
+    enabled: true
+    client-api-key: test-client-api-key

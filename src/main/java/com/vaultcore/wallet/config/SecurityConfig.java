@@ -18,14 +18,10 @@ import org.springframework.http.MediaType;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.core.userdetails.User;
-import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.config.annotation.web.configurers.HeadersConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
@@ -44,31 +40,11 @@ public class SecurityConfig {
 
         @Bean
         public PasswordEncoder passwordEncoder() {
-                return new BCryptPasswordEncoder();
                 return new BCryptPasswordEncoder(12);
         }
 
     @Bean
-    public UserDetailsService userDetailsService(
-            @Value("${vaultcore.security.enabled:false}") boolean securityEnabled,
-            @Value("${vaultcore.security.admin-username:admin}") String adminUsername,
-            @Value("${vaultcore.security.admin-password:}") String adminPassword,
-            PasswordEncoder passwordEncoder) {
-        if (!securityEnabled) {
-            return new InMemoryUserDetailsManager();
-        }
-        if (adminPassword == null || adminPassword.isBlank()) {
-            throw new IllegalStateException(
-                    "VAULTCORE_ADMIN_PASSWORD must be set when vaultcore.security.enabled=true");
-        }
-        UserDetails admin = User.builder()
-                .username(adminUsername)
-                .password(passwordEncoder.encode(adminPassword))
-                .roles("ADMIN", "CLIENT")
-                .build();
-        return new InMemoryUserDetailsManager(admin);
-
-        public RequestCache securityRequestCache() {
+    public RequestCache securityRequestCache() {
                 HttpSessionRequestCache cache = new HttpSessionRequestCache();
                 RequestMatcher ignored = new OrRequestMatcher(
                                 request -> request.getRequestURI() != null
@@ -149,27 +125,23 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.ignoringRequestMatchers(request -> {
                     String uri = request.getRequestURI();
                     String apiKey = request.getHeader(ApiKeyAuthFilter.API_KEY_HEADER);
-                    return uri != null && uri.startsWith("/api/") && apiKey != null && !apiKey.isBlank();
                     String authHeader = request.getHeader("Authorization");
                     boolean isBasic = authHeader != null && authHeader.startsWith("Basic ");
                     boolean hasSession = request.getRequestedSessionId() != null;
-                    return uri != null && uri.startsWith("/api/") && isBasic && !hasSession;
+                    return uri != null && uri.startsWith("/api/")
+                            && ((apiKey != null && !apiKey.isBlank()) || (isBasic && !hasSession));
                 }))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
-                        .requestMatchers("/css/**", "/js/**", "/img/**", "/favicon.svg", "/login", "/error", "/error/**").permitAll()
                         .requestMatchers("/css/**", "/js/**", "/img/**", "/favicon.svg",
                                 "/login", "/register", "/error", "/error/**").permitAll()
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs", "/v3/api-docs/**").permitAll()
                         .requestMatchers("/api/v1/users/lookup").hasAnyRole("USER", "ADMIN")
                         .requestMatchers("/admin", "/ui-kit", "/api/v1/admin/**", "/audit", "/api/v1/audit/**",
-                                "/api/v1/transactions/*/reverse", "/actuator/metrics", "/actuator/metrics/**", "/actuator/info")
                                 "/api/v1/users", "/api/v1/transactions/*/reverse",
                                 "/actuator/metrics", "/actuator/metrics/**", "/actuator/info")
                                 .hasRole("ADMIN")
-                        .requestMatchers("/api/**").hasAnyRole("CLIENT", "ADMIN")
-                        .anyRequest().hasAnyRole("CLIENT", "ADMIN")
-                        .requestMatchers("/api/**").hasAnyRole("USER", "ADMIN")
+                        .requestMatchers("/api/**").hasAnyRole("USER", "CLIENT", "ADMIN")
                         .anyRequest().hasAnyRole("USER", "ADMIN")
                 )
                 .formLogin(form -> form
@@ -185,7 +157,8 @@ public class SecurityConfig {
                         .invalidateHttpSession(true)
                         .deleteCookies("JSESSIONID")
                         .clearAuthentication(true)
-                        .logoutSuccessUrl("/login?logout")
+                        .logoutSuccessHandler((request, response, authentication) ->
+                                response.sendRedirect("/login?logout"))
                         .permitAll()
                 )
                 .sessionManagement(session -> session
@@ -215,7 +188,6 @@ public class SecurityConfig {
                                 (request, response, authException) ->
                                         writeErrorJson(response, objectMapper, HttpStatus.UNAUTHORIZED,
                                                 "Unauthorized", "Authentication required"),
-                                request -> isApiOrJsonRequest(request)
                                 SecurityConfig::isApiOrJsonRequest
                         )
                         .defaultAuthenticationEntryPointFor(
@@ -227,7 +199,6 @@ public class SecurityConfig {
                                 writeErrorJson(response, objectMapper, HttpStatus.FORBIDDEN,
                                         "Forbidden", "Insufficient permissions for this resource");
                             } else {
-                                response.sendError(HttpStatus.FORBIDDEN.value(), "Access Denied");
                                 response.setStatus(HttpStatus.FORBIDDEN.value());
                                 request.getRequestDispatcher("/error/403").forward(request, response);
                             }
