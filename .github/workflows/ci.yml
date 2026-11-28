@@ -29,7 +29,6 @@ jobs:
   postgres-integration:
     name: PostgreSQL 16 Testcontainers Suite
     runs-on: ubuntu-latest
-    needs: build-and-test
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4

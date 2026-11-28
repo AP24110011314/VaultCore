@@ -193,12 +193,14 @@ class SecurityEnabledTest extends AbstractIntegrationTest {
                                         .andExpect(redirectedUrl("/"));
                 }
 
-                // Logout invalidates session
+                // Logout invalidates session and redirects browser requests to /login?logout
                 mockMvc.perform(post("/logout")
+                                .accept(MediaType.TEXT_HTML)
                                 .session((MockHttpSession) postLoginSession)
                                 .with(csrf()))
                                 .andExpect(status().is3xxRedirection())
                                 .andExpect(redirectedUrl("/login?logout"));
+                assertThat(((MockHttpSession) postLoginSession).isInvalid()).isTrue();
         }
 
         @Test

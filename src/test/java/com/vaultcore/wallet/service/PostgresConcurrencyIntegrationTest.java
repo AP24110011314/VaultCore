@@ -9,6 +9,7 @@ import com.vaultcore.wallet.model.Account;
 import com.vaultcore.wallet.model.Asset;
 import com.vaultcore.wallet.model.User;
 import com.vaultcore.wallet.support.AbstractPostgresIntegrationTest;
+import org.junit.jupiter.api.condition.EnabledIf;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -22,6 +23,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+@EnabledIf("com.vaultcore.wallet.support.PostgresTestContainerSupport#isDockerAvailable")
 class PostgresConcurrencyIntegrationTest extends AbstractPostgresIntegrationTest {
 
     private User createTestUser() {
