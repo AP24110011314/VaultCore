@@ -15,7 +15,7 @@
       <h1>Move or add credits</h1>
       <p class="page-head-sub">Follow three guided steps with a live balance preview before anything is posted.</p>
     </div>
-    <a th:href="@{/(email=${selectedEmail})}" class="btn btn-secondary btn-sm">Back to Dashboard</a>
+    <a th:href="@{/}" class="btn btn-secondary btn-sm">Back to Dashboard</a>
   </div>
 
   <!-- 3-Step Indicator -->
@@ -43,9 +43,16 @@
         <p class="t-small t-muted" style="margin-bottom: var(--space-4);">Pick an action below. You can change it anytime before confirming.</p>
 
         <!-- Accessible segmented control radios preserved & synced with cards -->
+        <div th:if="${canAddCredits != true}" class="vc-banner vc-banner-info" style="margin-bottom: var(--space-4);" role="status">
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <th:block th:replace="~{fragments/icons :: vc-icon('info', 'vc-icon-sm')}" />
+            <span>Need more credits? Credits are added to your wallet by an administrator.</span>
+          </div>
+        </div>
+
         <div class="segmented-control action-choice-grid" role="radiogroup" aria-label="Transaction action" style="background: transparent; border: none; padding: 0;">
-          <div>
-            <input type="radio" name="txType" id="typeTopup" value="TOPUP" th:checked="${presetType == 'TOPUP' or presetType == null}" />
+          <div th:if="${canAddCredits == true}">
+            <input type="radio" name="txType" id="typeTopup" value="TOPUP" th:checked="${presetType == 'TOPUP'}" />
             <label for="typeTopup" class="action-choice-card" style="width: 100%; align-items: flex-start; text-align: left;">
               <span class="badge badge-success">
                 <th:block th:replace="~{fragments/icons :: vc-icon('plus', 'vc-icon-sm')}" />
@@ -55,7 +62,7 @@
             </label>
           </div>
 
-          <div>
+          <div th:if="${canGrantBonus == true}">
             <input type="radio" name="txType" id="typeBonus" value="BONUS" th:checked="${presetType == 'BONUS'}" />
             <label for="typeBonus" class="action-choice-card" style="width: 100%; align-items: flex-start; text-align: left;">
               <span class="badge badge-amber">
@@ -73,7 +80,7 @@
                 <th:block th:replace="~{fragments/icons :: vc-icon('minus', 'vc-icon-sm')}" />
                 Use credits
               </span>
-              <span class="t-small" style="font-weight: 500; color: inherit;">Redeem or spend available credits from a wallet safely.</span>
+              <span class="t-small" style="font-weight: 500; color: inherit;">Redeem or spend available credits from your wallet safely.</span>
             </label>
           </div>
 
@@ -84,7 +91,7 @@
                 <th:block th:replace="~{fragments/icons :: vc-icon('transfer', 'vc-icon-sm')}" />
                 Transfer
               </span>
-              <span class="t-small" style="font-weight: 500; color: inherit;">Send credits directly from one user wallet to another.</span>
+              <span class="t-small" style="font-weight: 500; color: inherit;">Send credits directly from your wallet to another member.</span>
             </label>
           </div>
         </div>
@@ -109,24 +116,34 @@
 
         <div class="form-field">
           <label class="form-label" for="userEmail" id="userEmailLabel">Wallet owner</label>
-          <select id="userEmail" name="userEmail" class="vc-select" required aria-describedby="userEmailError">
-            <option th:each="u : ${users}"
-                    th:value="${u.email()}"
-                    th:text="${u.name() + ' (' + u.email() + ')'}"
-                    th:selected="${u.email() == selectedEmail}">User</option>
-          </select>
+          <div th:if="${isAdminActing == true and users != null and !users.isEmpty()}" id="adminTargetSelectWrap">
+            <select id="userEmail" name="userEmail" class="vc-select" required aria-describedby="userEmailError">
+              <option th:each="u : ${users}"
+                      th:value="${u.email()}"
+                      th:text="${u.name() + ' (' + u.email() + ')'}"
+                      th:selected="${u.email() == selectedEmail}">User</option>
+            </select>
+          </div>
+          <div th:unless="${isAdminActing == true and users != null and !users.isEmpty()}" class="meta-kv-item" style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+            <div>
+              <strong th:text="${selectedUser != null} ? ${selectedUser.name()} : 'Your wallet'">User</strong>
+              <span class="t-small t-muted" th:text="${selectedEmail != null} ? ' (' + ${selectedEmail} + ')' : ''">(email)</span>
+            </div>
+            <span class="badge badge-info">Authenticated wallet</span>
+            <input type="hidden" id="userEmail" name="userEmail" th:value="${selectedEmail}" />
+          </div>
           <div id="userEmailError" class="field-error" role="alert"></div>
         </div>
 
         <div class="form-field vc-hidden" id="receiverFieldGroup">
-          <label class="form-label" for="receiverEmail">Recipient wallet</label>
-          <select id="receiverEmail" name="receiverEmail" class="vc-select" aria-describedby="receiverEmailError">
-            <option value="">Select recipient wallet...</option>
-            <option th:each="u : ${users}"
-                    th:value="${u.email()}"
-                    th:text="${u.name() + ' (' + u.email() + ')'}"
-                    th:disabled="${u.email() == selectedEmail}">Recipient</option>
-          </select>
+          <label class="form-label" for="receiverEmail">Recipient email address</label>
+          <div class="vc-receiver-verify-row">
+            <input id="receiverEmail" name="receiverEmail" type="email" class="vc-input"
+                   placeholder="recipient@example.com" autocomplete="off"
+                   aria-describedby="receiverVerifiedStatus receiverEmailError" />
+            <button type="button" id="verifyReceiverBtn" class="btn btn-secondary btn-sm">Verify</button>
+          </div>
+          <div id="receiverVerifiedStatus" class="vc-hidden" aria-live="polite"></div>
           <div id="receiverEmailError" class="field-error" role="alert"></div>
         </div>
 

@@ -1,9 +1,12 @@
 package com.vaultcore.wallet.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.vaultcore.wallet.enums.Role;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -30,6 +33,26 @@ public class User {
     @Column(nullable = false, unique = true, length = 255)
     private String email;
 
+    @JsonIgnore
+    @Column(name = "password_hash", length = 100)
+    private String passwordHash;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10)
+    private Role role = Role.USER;
+
+    @Column(nullable = false)
+    private boolean enabled = true;
+
+    @Column(name = "failed_attempts", nullable = false)
+    private int failedAttempts = 0;
+
+    @Column(name = "locked_until")
+    private Instant lockedUntil;
+
+    @Column(name = "last_login_at")
+    private Instant lastLoginAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -44,12 +67,12 @@ public class User {
         this.id = id;
         this.name = name;
         this.email = email;
+        this.role = Role.USER;
+        this.enabled = true;
     }
 
     public User(UUID id, String name, String email, Instant createdAt) {
-        this.id = id;
-        this.name = name;
-        this.email = email;
+        this(id, name, email);
         this.createdAt = createdAt;
     }
 
@@ -58,57 +81,46 @@ public class User {
         if (this.createdAt == null) {
             this.createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
         }
+        if (this.role == null) {
+            this.role = Role.USER;
+        }
     }
 
-    public UUID getId() {
-        return id;
+    public boolean isLockedAt(Instant now) {
+        return lockedUntil != null && lockedUntil.isAfter(now);
     }
 
-    public void setId(UUID id) {
-        this.id = id;
-    }
+    public UUID getId() { return id; }
+    public void setId(UUID id) { this.id = id; }
 
-    public String getName() {
-        return name;
-    }
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
 
-    public void setName(String name) {
-        this.name = name;
-    }
+    public String getEmail() { return email; }
+    public void setEmail(String email) { this.email = email; }
 
-    public String getEmail() {
-        return email;
-    }
+    @JsonIgnore
+    public String getPasswordHash() { return passwordHash; }
+    public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
 
-    public void setEmail(String email) {
-        this.email = email;
-    }
+    public Role getRole() { return role; }
+    public void setRole(Role role) { this.role = role != null ? role : Role.USER; }
 
-    public Instant getCreatedAt() {
-        return createdAt;
-    }
+    public boolean isEnabled() { return enabled; }
+    public void setEnabled(boolean enabled) { this.enabled = enabled; }
 
-    public void setCreatedAt(Instant createdAt) {
-        this.createdAt = createdAt;
-    }
+    public int getFailedAttempts() { return failedAttempts; }
+    public void setFailedAttempts(int failedAttempts) { this.failedAttempts = failedAttempts; }
 
-    public Set<Account> getAccounts() {
-        return accounts;
-    }
+    public Instant getLockedUntil() { return lockedUntil; }
+    public void setLockedUntil(Instant lockedUntil) { this.lockedUntil = lockedUntil; }
 
-    public void setAccounts(Set<Account> accounts) {
-        this.accounts = accounts;
-    }
+    public Instant getLastLoginAt() { return lastLoginAt; }
+    public void setLastLoginAt(Instant lastLoginAt) { this.lastLoginAt = lastLoginAt; }
 
-    @Override
-    public boolean equals(Object o) {
-        if (this == o) return true;
-        if (!(o instanceof User other)) return false;
-        return id != null && id.equals(other.id);
-    }
+    public Instant getCreatedAt() { return createdAt; }
+    public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
 
-    @Override
-    public int hashCode() {
-        return getClass().hashCode();
-    }
+    public Set<Account> getAccounts() { return accounts; }
+    public void setAccounts(Set<Account> accounts) { this.accounts = accounts; }
 }

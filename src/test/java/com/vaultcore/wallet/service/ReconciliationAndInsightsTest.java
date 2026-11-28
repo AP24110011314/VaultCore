@@ -20,6 +20,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -43,12 +46,16 @@ class ReconciliationAndInsightsTest extends AbstractIntegrationTest {
         assertThat(clean.passed()).isTrue();
         assertThat(clean.mismatchedAccountIds()).isEmpty();
 
-        MockMvc mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).build();
-        mockMvc.perform(get("/api/v1/audit/reconciliation"))
+        MockMvc mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext)
+                .apply(springSecurity())
+                .build();
+        mockMvc.perform(get("/api/v1/audit/reconciliation")
+                        .with(httpBasic("admin@vaultcore.local", "VaultCoreAdmin!2026")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.lastScheduledRun.passed", is(true)));
 
-        mockMvc.perform(get("/audit"))
+        mockMvc.perform(get("/audit")
+                        .with(user("admin@vaultcore.local").roles("ADMIN")))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Scheduled Reconciliation")));
 
@@ -90,9 +97,11 @@ class ReconciliationAndInsightsTest extends AbstractIntegrationTest {
         transactionService.processTransaction(new TransactionRequestDto(
                 TransactionType.BONUS, email, "GOLD_COINS", 25L, "sp3-" + UUID.randomUUID()));
 
-        MockMvc mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).build();
+        MockMvc mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext)
+                .apply(springSecurity())
+                .build();
         mockMvc.perform(get("/api/v1/balances/history")
-                        .param("email", email)
+                        .with(user(email).roles("USER"))
                         .param("assetCode", "GOLD_COINS"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(3)))
@@ -100,7 +109,7 @@ class ReconciliationAndInsightsTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$[1].balanceAfter", is(60)))
                 .andExpect(jsonPath("$[2].balanceAfter", is(85)));
 
-        mockMvc.perform(get("/").param("email", email))
+        mockMvc.perform(get("/").with(user(email).roles("USER")))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("sparkline-svg")))
                 .andExpect(content().string(containsString("Recent Activity by Type")))

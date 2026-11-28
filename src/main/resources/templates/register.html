@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: layout(~{::title}, ~{::section})}">
+<head>
+  <title>Create Account - VaultCore</title>
+</head>
+<body>
+<section class="center-card-shell">
+  <div class="vc-card vc-glass-2 card-enter">
+    <div class="vc-card-header" style="margin-bottom: var(--space-3);">
+      <div>
+        <span class="vc-eyebrow">
+          <span class="vc-eyebrow-bar" aria-hidden="true"></span>
+          <span>New Wallet</span>
+        </span>
+        <h1>Create your VaultCore account</h1>
+        <p class="t-small t-muted" style="margin-top: 4px;">Open a personal zero-balance wallet across all supported assets.</p>
+      </div>
+      <span class="empty-state-icon" style="width: 42px; height: 42px;">
+        <th:block th:replace="~{fragments/icons :: vc-icon('user', 'vc-icon')}" />
+      </span>
+    </div>
+
+    <div th:if="${registerError != null}" id="registerErrorBanner" class="vc-banner vc-banner-danger" role="alert">
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <th:block th:replace="~{fragments/icons :: vc-icon('alert', 'vc-icon-sm')}" />
+        <span th:text="${registerError}">Could not register</span>
+      </div>
+    </div>
+
+    <form id="registerForm" th:action="@{/register}" method="post" data-auth-form novalidate>
+      <div class="form-field">
+        <label class="form-label" for="name">Full name</label>
+        <input id="name" name="name" type="text" class="vc-input"
+               th:value="${submittedName}" placeholder="e.g. Rohan Mehta" required autocomplete="name" maxlength="100" autofocus />
+      </div>
+
+      <div class="form-field">
+        <label class="form-label" for="email">Email address</label>
+        <input id="email" name="email" type="email" class="vc-input"
+               th:value="${submittedEmail}" placeholder="you@example.com" required autocomplete="email" maxlength="255" />
+      </div>
+
+      <div class="form-field">
+        <label class="form-label" for="registerPassword">Password</label>
+        <div class="vc-password-wrap">
+          <input id="registerPassword" name="password" type="password" class="vc-input"
+                 required autocomplete="new-password" minlength="10" maxlength="100" data-caps-watch
+                 aria-describedby="passwordStrengthText passwordStrengthHint capsLockHint" />
+          <button type="button" class="btn btn-ghost btn-sm vc-password-toggle"
+                  data-toggle-password="registerPassword" aria-pressed="false" aria-label="Show password">
+            <span data-toggle-label>Show</span>
+          </button>
+        </div>
+        <div id="capsLockHint" class="form-hint vc-hidden" style="color: var(--amber-text); font-weight: 600;">
+          Caps Lock is turned on
+        </div>
+        <div id="passwordStrengthMeter" class="vc-strength-box" data-target-input="registerPassword" data-confirm-input="confirmPassword">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+            <span class="t-xs t-muted">Password strength</span>
+            <strong id="passwordStrengthText" class="t-xs">Enter a password</strong>
+          </div>
+          <div class="vc-strength-track">
+            <div id="passwordStrengthBar" class="vc-strength-fill is-weak" style="width: 0%;"></div>
+          </div>
+          <div id="passwordStrengthHint" class="t-xs t-muted" style="margin-top: 4px;">Use at least 10 characters.</div>
+        </div>
+      </div>
+
+      <div class="form-field">
+        <label class="form-label" for="confirmPassword">Confirm password</label>
+        <div class="vc-password-wrap">
+          <input id="confirmPassword" name="confirmPassword" type="password" class="vc-input"
+                 required autocomplete="new-password" minlength="10" maxlength="100" />
+          <button type="button" class="btn btn-ghost btn-sm vc-password-toggle"
+                  data-toggle-password="confirmPassword" aria-pressed="false" aria-label="Show confirm password">
+            <span data-toggle-label>Show</span>
+          </button>
+        </div>
+        <div id="passwordMatchHint" class="t-xs" style="margin-top: 4px;" aria-live="polite"></div>
+      </div>
+
+      <button type="submit" class="btn btn-primary" style="width: 100%; justify-content: center;" data-loading-text="Creating account...">
+        Create Account
+      </button>
+    </form>
+
+    <div style="margin-top: var(--space-4); text-align: center;">
+      <span class="t-small t-muted">Already have an account?</span>
+      <a th:href="@{/login}" class="t-small" style="font-weight: 700; margin-left: 6px;">Sign in</a>
+    </div>
+  </div>
+  <script th:src="@{/js/auth.js}" defer></script>
+</section>
+</body>
+</html>

@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: layout(~{::title}, ~{::section})}">
+<head>
+  <title>Access Denied - VaultCore</title>
+</head>
+<body>
+<section class="center-card-shell">
+  <div class="vc-card vc-glass-2 card-enter" style="text-align: center; padding: var(--space-6);">
+    <div class="empty-state-icon" style="margin: 0 auto var(--space-4); background: var(--danger-bg); color: var(--danger);">
+      <th:block th:replace="~{fragments/icons :: vc-icon('lock', 'vc-icon-lg')}" />
+    </div>
+    <h1>Access denied</h1>
+    <p class="t-muted" style="margin-top: var(--space-2); margin-bottom: var(--space-5);">
+      Your account does not have permission to view this page or perform this operation.
+    </p>
+    <div class="page-cta-row" style="justify-content: center;">
+      <a th:href="@{/}" class="btn btn-primary">Back to my Dashboard</a>
+      <a th:href="@{/history}" class="btn btn-secondary">My History</a>
+    </div>
+  </div>
+</section>
+</body>
+</html>

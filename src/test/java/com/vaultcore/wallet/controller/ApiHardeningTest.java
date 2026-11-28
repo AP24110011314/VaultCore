@@ -1,6 +1,7 @@
 package com.vaultcore.wallet.controller;
 
 import com.vaultcore.wallet.support.AbstractIntegrationTest;
+import jakarta.servlet.Filter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -15,6 +16,8 @@ import org.springframework.web.context.WebApplicationContext;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.notNullValue;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -26,15 +29,21 @@ class ApiHardeningTest extends AbstractIntegrationTest {
     private WebApplicationContext webApplicationContext;
 
     @Autowired(required = false)
-    private jakarta.servlet.Filter[] servletFilters;
+    private Filter[] servletFilters;
 
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
-        var builder = MockMvcBuilders.webAppContextSetup(webApplicationContext);
-        if (servletFilters != null && servletFilters.length > 0) {
-            builder.addFilters(servletFilters);
+        var builder = MockMvcBuilders.webAppContextSetup(webApplicationContext)
+                .apply(springSecurity());
+        if (servletFilters != null) {
+            for (Filter f : servletFilters) {
+                String cls = f.getClass().getName();
+                if (!cls.contains("FilterChainProxy") && !cls.contains("DelegatingFilterProxy")) {
+                    builder.addFilters(f);
+                }
+            }
         }
         mockMvc = builder.build();
     }
@@ -46,8 +55,9 @@ class ApiHardeningTest extends AbstractIntegrationTest {
                 + largePadding + "\"}";
 
         mockMvc.perform(post("/api/v1/transactions")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(payload))
+                .with(httpBasic("admin@vaultcore.local", "VaultCoreAdmin!2026"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(payload))
                 .andExpect(status().isContentTooLarge())
                 .andExpect(jsonPath("$.error", is("Payload Too Large")))
                 .andExpect(jsonPath("$.message", notNullValue()))
@@ -56,7 +66,8 @@ class ApiHardeningTest extends AbstractIntegrationTest {
 
     @Test
     void unknownApiEndpointReturnsSharedJson404() throws Exception {
-        mockMvc.perform(get("/api/v1/does-not-exist"))
+        mockMvc.perform(get("/api/v1/does-not-exist")
+                .with(httpBasic("aditisingh@gmail.com", "VaultCoreUser!2026")))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error", is("Not Found")))
                 .andExpect(jsonPath("$.timestamp", notNullValue()));

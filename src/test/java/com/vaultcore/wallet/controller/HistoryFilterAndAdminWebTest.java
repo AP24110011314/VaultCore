@@ -24,6 +24,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -42,7 +45,9 @@ class HistoryFilterAndAdminWebTest extends AbstractIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).build();
+        mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext)
+                .apply(springSecurity())
+                .build();
     }
 
     @Test
@@ -54,12 +59,14 @@ class HistoryFilterAndAdminWebTest extends AbstractIntegrationTest {
         // 1. Create user -> 201, repeat -> 200
         CreateUserRequestDto userReq = new CreateUserRequestDto("=FormulaName", email);
         mockMvc.perform(post("/api/v1/admin/users")
+                        .with(httpBasic("admin@vaultcore.local", "VaultCoreAdmin!2026"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(userReq)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.email", is(email)));
 
         mockMvc.perform(post("/api/v1/admin/users")
+                        .with(httpBasic("admin@vaultcore.local", "VaultCoreAdmin!2026"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(userReq)))
                 .andExpect(status().isOk())
@@ -68,12 +75,14 @@ class HistoryFilterAndAdminWebTest extends AbstractIntegrationTest {
         // 2. Create asset -> 201 (and creates exactly 1 SYSTEM account), repeat -> 200
         CreateAssetRequestDto assetReq = new CreateAssetRequestDto("Silver Stars", assetCode);
         mockMvc.perform(post("/api/v1/admin/assets")
+                        .with(httpBasic("admin@vaultcore.local", "VaultCoreAdmin!2026"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(assetReq)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.code", is(assetCode)));
 
         mockMvc.perform(post("/api/v1/admin/assets")
+                        .with(httpBasic("admin@vaultcore.local", "VaultCoreAdmin!2026"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(assetReq)))
                 .andExpect(status().isOk());
@@ -87,6 +96,7 @@ class HistoryFilterAndAdminWebTest extends AbstractIntegrationTest {
         // 3. Open account -> 201, repeat -> 200
         CreateAccountRequestDto accReq = new CreateAccountRequestDto(email, assetCode);
         mockMvc.perform(post("/api/v1/admin/accounts")
+                        .with(httpBasic("admin@vaultcore.local", "VaultCoreAdmin!2026"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(accReq)))
                 .andExpect(status().isCreated())
@@ -94,6 +104,7 @@ class HistoryFilterAndAdminWebTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.balance", is(0)));
 
         mockMvc.perform(post("/api/v1/admin/accounts")
+                        .with(httpBasic("admin@vaultcore.local", "VaultCoreAdmin!2026"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(accReq)))
                 .andExpect(status().isOk());
@@ -114,14 +125,17 @@ class HistoryFilterAndAdminWebTest extends AbstractIntegrationTest {
         userRepository.save(new User(null, "CSV User", email));
         userRepository.save(new User(null, "Formula User", dangerEmail));
         mockMvc.perform(post("/api/v1/admin/accounts")
+                        .with(httpBasic("admin@vaultcore.local", "VaultCoreAdmin!2026"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new CreateAccountRequestDto(email, "GOLD_COINS"))))
                 .andExpect(status().isCreated());
         mockMvc.perform(post("/api/v1/admin/accounts")
+                        .with(httpBasic("admin@vaultcore.local", "VaultCoreAdmin!2026"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new CreateAccountRequestDto(email, "DIAMONDS"))))
                 .andExpect(status().isCreated());
         mockMvc.perform(post("/api/v1/admin/accounts")
+                        .with(httpBasic("admin@vaultcore.local", "VaultCoreAdmin!2026"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new CreateAccountRequestDto(dangerEmail, "GOLD_COINS"))))
                 .andExpect(status().isCreated());
@@ -135,7 +149,7 @@ class HistoryFilterAndAdminWebTest extends AbstractIntegrationTest {
 
         // Filter by type=BONUS + X-Total-Count always present
         mockMvc.perform(get("/api/v1/transactions")
-                        .param("email", email)
+                        .with(user(email).roles("USER"))
                         .param("type", "BONUS"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("X-Total-Count", "1"))
@@ -144,7 +158,7 @@ class HistoryFilterAndAdminWebTest extends AbstractIntegrationTest {
 
         // Filter by assetCode=GOLD_COINS
         mockMvc.perform(get("/api/v1/transactions")
-                        .param("email", email)
+                        .with(user(email).roles("USER"))
                         .param("assetCode", "GOLD_COINS"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("X-Total-Count", "2"))
@@ -152,7 +166,7 @@ class HistoryFilterAndAdminWebTest extends AbstractIntegrationTest {
 
         // Export CSV with formula injection protection
         var asyncResult = mockMvc.perform(get("/api/v1/transactions/export")
-                        .param("email", email))
+                        .with(user(email).roles("USER")))
                 .andExpect(request().asyncStarted())
                 .andReturn();
 
@@ -169,13 +183,14 @@ class HistoryFilterAndAdminWebTest extends AbstractIntegrationTest {
 
     @Test
     void adminAndFilteredHistoryUiPagesRender() throws Exception {
-        mockMvc.perform(get("/admin"))
+        mockMvc.perform(get("/admin")
+                        .with(user("admin@vaultcore.local").roles("ADMIN")))
                 .andExpect(status().isOk())
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
                         .string(containsString("Admin Setup")));
 
         mockMvc.perform(get("/history")
-                        .param("email", "aditisingh@gmail.com")
+                        .with(user("aditisingh@gmail.com").roles("USER"))
                         .param("type", "TOPUP"))
                 .andExpect(status().isOk())
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()

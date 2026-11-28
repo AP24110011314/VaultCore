@@ -21,12 +21,12 @@
 
     <div class="page-cta-row">
       <a th:if="${selectedUser != null}"
-         th:href="@{/api/v1/transactions/export(email=${selectedEmail},type=${filterType != '' ? filterType : null},assetCode=${filterAssetCode != '' ? filterAssetCode : null},from=${filterFrom != '' ? filterFrom : null},to=${filterTo != '' ? filterTo : null})}"
+         th:href="@{/api/v1/transactions/export(email=${isReadOnlyView == true ? selectedEmail : null},type=${filterType != '' ? filterType : null},assetCode=${filterAssetCode != '' ? filterAssetCode : null},from=${filterFrom != '' ? filterFrom : null},to=${filterTo != '' ? filterTo : null})}"
          class="btn btn-secondary btn-sm">
         <th:block th:replace="~{fragments/icons :: vc-icon('download', 'vc-icon-sm')}" />
         <span>Export CSV</span>
       </a>
-      <a th:href="@{/transactions/new(email=${selectedEmail})}" class="btn btn-primary btn-sm">
+      <a th:if="${isReadOnlyView != true}" th:href="@{/transactions/new}" class="btn btn-primary btn-sm">
         <th:block th:replace="~{fragments/icons :: vc-icon('plus', 'vc-icon-sm')}" />
         <span>New Transaction</span>
       </a>
@@ -36,7 +36,7 @@
   <!-- Glass Filter Toolbar -->
   <div class="vc-card vc-glass-2 card-enter" style="margin-bottom: var(--space-4);">
     <form th:action="@{/history}" method="get" class="filter-toolbar" id="historyFilterForm">
-      <input type="hidden" name="email" th:value="${selectedEmail}" />
+      <input th:if="${viewAsEmail != null and viewAsEmail != ''}" type="hidden" name="viewAs" th:value="${viewAsEmail}" />
 
       <div class="form-field" style="margin-bottom: 0;">
         <label class="form-label" for="filterType">Activity type</label>
@@ -86,7 +86,7 @@
 
       <div style="display: flex; gap: 8px;">
         <button type="submit" class="btn btn-indigo btn-sm" style="flex: 1;">Apply</button>
-        <a th:href="@{/history(email=${selectedEmail})}" class="btn btn-ghost btn-sm">Reset</a>
+        <a th:href="@{/history(viewAs=${viewAsEmail != null and viewAsEmail != '' ? viewAsEmail : null})}" class="btn btn-ghost btn-sm">Reset</a>
       </div>
     </form>
 
@@ -106,7 +106,7 @@
           <span th:text="'To ' + ${filterTo}">To</span>
         </span>
         <a th:if="${filterType != '' or filterAssetCode != '' or filterFrom != '' or filterTo != ''}"
-           th:href="@{/history(email=${selectedEmail})}"
+           th:href="@{/history(viewAs=${viewAsEmail != null and viewAsEmail != '' ? viewAsEmail : null})}"
            class="btn btn-ghost btn-sm">Clear all</a>
       </div>
 
@@ -137,9 +137,9 @@
         </span>
       </p>
       <a th:if="${filterType != '' or filterAssetCode != '' or filterFrom != '' or filterTo != ''}"
-         th:href="@{/history(email=${selectedEmail})}" class="btn btn-secondary btn-sm">Clear filters</a>
+         th:href="@{/history(viewAs=${viewAsEmail != null and viewAsEmail != '' ? viewAsEmail : null})}" class="btn btn-secondary btn-sm">Clear filters</a>
       <a th:unless="${filterType != '' or filterAssetCode != '' or filterFrom != '' or filterTo != ''}"
-         th:href="@{/transactions/new(email=${selectedEmail})}" class="btn btn-primary btn-sm">Make a transaction</a>
+         th:href="@{/transactions/new}" class="btn btn-primary btn-sm">Make a transaction</a>
     </div>
 
     <!-- Desktop Table -->
@@ -158,7 +158,7 @@
         </thead>
         <tbody>
           <tr th:each="tx : ${transactions}"
-              th:attr="data-tx-id=${tx.transactionId()},data-href=@{/transactions/{id}(id=${tx.transactionId()},email=${selectedEmail})}">
+              th:attr="data-tx-id=${tx.transactionId()},data-href=@{/transactions/{id}(id=${tx.transactionId()},viewAs=${viewAsEmail != null and viewAsEmail != '' ? viewAsEmail : null})}">
             <td>
               <div style="display: flex; align-items: center; gap: 10px;">
                 <span class="asset-icon-disc" style="width: 30px; height: 30px;"
@@ -193,7 +193,7 @@
             </td>
             <td>
               <div style="display: inline-flex; align-items: center; gap: 6px;">
-                <a th:href="@{/transactions/{id}(id=${tx.transactionId()},email=${selectedEmail})}"
+                <a th:href="@{/transactions/{id}(id=${tx.transactionId()},viewAs=${viewAsEmail != null and viewAsEmail != '' ? viewAsEmail : null})}"
                    class="t-num t-small"
                    th:title="${'Open full detail: ' + tx.transactionId()}"
                    th:text="${ui.shortId(tx.transactionId())}">id</a>
@@ -212,7 +212,7 @@
     <!-- Mobile Stacked Card Fallback -->
     <div th:if="${transactions != null and !transactions.isEmpty()}" class="mobile-tx-cards">
       <a th:each="tx : ${transactions}"
-         th:href="@{/transactions/{id}(id=${tx.transactionId()},email=${selectedEmail})}"
+         th:href="@{/transactions/{id}(id=${tx.transactionId()},viewAs=${viewAsEmail != null and viewAsEmail != '' ? viewAsEmail : null})}"
          th:attr="data-tx-id=${tx.transactionId()}"
          class="mobile-tx-card">
         <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
@@ -242,13 +242,13 @@
 
       <div class="pagination-controls" th:if="${totalPages > 1}">
         <a th:if="${hasPrev}"
-           th:href="@{/history(email=${selectedEmail},type=${filterType != '' ? filterType : null},assetCode=${filterAssetCode != '' ? filterAssetCode : null},from=${filterFrom != '' ? filterFrom : null},to=${filterTo != '' ? filterTo : null},page=${currentPage - 1},size=${pageSize})}"
+           th:href="@{/history(viewAs=${viewAsEmail != null and viewAsEmail != '' ? viewAsEmail : null},type=${filterType != '' ? filterType : null},assetCode=${filterAssetCode != '' ? filterAssetCode : null},from=${filterFrom != '' ? filterFrom : null},to=${filterTo != '' ? filterTo : null},page=${currentPage - 1},size=${pageSize})}"
            class="btn btn-secondary btn-sm">Previous</a>
         <span class="t-small t-muted">
           Page <strong th:text="${currentPage + 1}">1</strong> of <strong th:text="${totalPages}">1</strong>
         </span>
         <a th:if="${hasNext}"
-           th:href="@{/history(email=${selectedEmail},type=${filterType != '' ? filterType : null},assetCode=${filterAssetCode != '' ? filterAssetCode : null},from=${filterFrom != '' ? filterFrom : null},to=${filterTo != '' ? filterTo : null},page=${currentPage + 1},size=${pageSize})}"
+           th:href="@{/history(viewAs=${viewAsEmail != null and viewAsEmail != '' ? viewAsEmail : null},type=${filterType != '' ? filterType : null},assetCode=${filterAssetCode != '' ? filterAssetCode : null},from=${filterFrom != '' ? filterFrom : null},to=${filterTo != '' ? filterTo : null},page=${currentPage + 1},size=${pageSize})}"
            class="btn btn-secondary btn-sm">Next</a>
       </div>
     </div>

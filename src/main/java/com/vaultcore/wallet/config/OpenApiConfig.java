@@ -3,6 +3,7 @@ package com.vaultcore.wallet.config;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
+import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -14,18 +15,14 @@ public class OpenApiConfig {
     public OpenAPI vaultCoreOpenAPI() {
         return new OpenAPI()
                 .info(new Info()
-                        .title("VaultCore API")
-                        .description("High-performance double-entry virtual credit ledger service")
-                        .version("1.0.0"))
+                        .title("VaultCore Wallet Service API")
+                        .version("1.0.0")
+                        .description("Double-entry virtual wallet service API with HTTP Basic authentication, per-user authorization, idempotency ownership, and reconciliation"))
+                .addSecurityItem(new SecurityRequirement().addList("BasicAuth"))
                 .components(new Components()
-                        .addSecuritySchemes("apiKey", new SecurityScheme()
-                                .type(SecurityScheme.Type.APIKEY)
-                                .in(SecurityScheme.In.HEADER)
-                                .name("X-API-Key")
-                                .description("Client API key when vaultcore.security.enabled=true"))
-                        .addSecuritySchemes("adminBasic", new SecurityScheme()
+                        .addSecuritySchemes("BasicAuth", new SecurityScheme()
                                 .type(SecurityScheme.Type.HTTP)
                                 .scheme("basic")
-                                .description("Admin HTTP Basic credentials when vaultcore.security.enabled=true")));
+                                .description("User or Admin email + password HTTP Basic credentials")));
     }
 }

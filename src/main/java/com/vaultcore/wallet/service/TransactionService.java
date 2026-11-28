@@ -84,7 +84,7 @@ public class TransactionService {
         try {
             return transactionProcessor.process(request);
         } catch (DataIntegrityViolationException ex) {
-            return replayAfterRace(request.idempotencyKey(), ex);
+            return replayAfterRace(request.idempotencyKey(), TransactionProcessor.IdempotencyExpectation.forSingle(request), ex);
         }
     }
 
@@ -92,7 +92,7 @@ public class TransactionService {
         try {
             return transactionProcessor.transfer(request);
         } catch (DataIntegrityViolationException ex) {
-            return replayAfterRace(request.idempotencyKey(), ex);
+            return replayAfterRace(request.idempotencyKey(), TransactionProcessor.IdempotencyExpectation.forTransfer(request), ex);
         }
     }
 
@@ -112,10 +112,19 @@ public class TransactionService {
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
+    public TransactionResult replayAfterRace(String idempotencyKey,
+                                             TransactionProcessor.IdempotencyExpectation expectation,
+                                             DataIntegrityViolationException originalException) {
+        return transactionRepository.findByIdempotencyKey(idempotencyKey)
+                .map(tx -> transactionProcessor.replay(tx, expectation))
+                .orElseThrow(() -> originalException);
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
     public TransactionResult recoverReversalRace(UUID originalTxId, String idempotencyKey, DataIntegrityViolationException originalException) {
         var existingByKey = transactionRepository.findByIdempotencyKey(idempotencyKey);
         if (existingByKey.isPresent()) {
-            return transactionProcessor.replay(existingByKey.get());
+            return transactionProcessor.replay(existingByKey.get(), TransactionProcessor.IdempotencyExpectation.forReversal(originalTxId));
         }
         if (transactionRepository.findByOriginalTransactionId(originalTxId).isPresent()) {
             throw new ConflictException("Transaction has already been reversed");
@@ -191,8 +200,17 @@ public class TransactionService {
 
     @Transactional(readOnly = true)
     public List<UserResponseDto> getAllUsers() {
+        Instant now = Instant.now();
         return userRepository.findAll(Sort.by(Sort.Direction.ASC, "name")).stream()
-                .map(u -> new UserResponseDto(u.getId(), u.getName(), u.getEmail()))
+                .map(u -> new UserResponseDto(
+                        u.getId(),
+                        u.getName(),
+                        u.getEmail(),
+                        u.getRole() != null ? u.getRole().name() : "USER",
+                        u.isEnabled(),
+                        u.getPasswordHash() != null && !u.getPasswordHash().isBlank(),
+                        u.isLockedAt(now)
+                ))
                 .toList();
     }
 
@@ -578,5 +596,30 @@ public class TransactionService {
                 overallReconciled,
                 reconciliationScheduler != null ? reconciliationScheduler.getLatestResult() : null
         );
+    }
+
+    @Transactional(readOnly = true)
+    public boolean isUserPartyToTransaction(UUID transactionId, String email) {
+        if (transactionId == null || email == null || email.isBlank()) {
+            return false;
+        }
+        String normalized = email.trim();
+        return ledgerEntryRepository.findByTransactionId(transactionId).stream()
+                .anyMatch(e -> e.getAccount() != null
+                        && e.getAccount().getType() == AccountType.USER
+                        && e.getAccount().getUser() != null
+                        && e.getAccount().getUser().getEmail() != null
+                        && e.getAccount().getUser().getEmail().equalsIgnoreCase(normalized));
+    }
+
+    @Transactional(readOnly = true)
+    public String lookupEnabledReceiverDisplayName(String email) {
+        if (email == null || email.isBlank()) {
+            throw new IllegalArgumentException("Email is required");
+        }
+        User user = userRepository.findByEmailIgnoreCase(email.trim())
+                .filter(User::isEnabled)
+                .orElseThrow(() -> new ResourceNotFoundException("Recipient not found"));
+        return user.getName();
     }
 }

@@ -30,16 +30,16 @@
         Create your first user wallet from Admin Setup to begin tracking balances.
       </p>
 
-      <div class="page-cta-row" th:if="${selectedUser != null}" style="margin-top: var(--space-4);">
-        <a th:href="@{/transactions/new(email=${selectedEmail},type='TOPUP')}" class="btn btn-primary">
+      <div class="page-cta-row" th:if="${selectedUser != null and isReadOnlyView != true}" style="margin-top: var(--space-4);">
+        <a th:if="${canAddCredits == true}" th:href="@{/transactions/new(type='TOPUP')}" class="btn btn-primary">
           <th:block th:replace="~{fragments/icons :: vc-icon('plus', 'vc-icon-sm')}" />
           <span>Add credits</span>
         </a>
-        <a th:href="@{/transactions/new(email=${selectedEmail},type='SPEND')}" class="btn btn-secondary">
+        <a th:href="@{/transactions/new(type='SPEND')}" class="btn btn-secondary">
           <th:block th:replace="~{fragments/icons :: vc-icon('minus', 'vc-icon-sm')}" />
           <span>Use credits</span>
         </a>
-        <a th:href="@{/transactions/new(email=${selectedEmail},type='TRANSFER')}" class="btn btn-indigo">
+        <a th:href="@{/transactions/new(type='TRANSFER')}" class="btn btn-indigo">
           <th:block th:replace="~{fragments/icons :: vc-icon('transfer', 'vc-icon-sm')}" />
           <span>Transfer</span>
         </a>
@@ -69,8 +69,8 @@
       This wallet has not been funded yet. Add credits now to initialize its ledger balance and track every change automatically.
     </p>
     <div class="page-cta-row">
-      <a th:if="${selectedUser != null}" th:href="@{/transactions/new(email=${selectedEmail},type='TOPUP')}" class="btn btn-primary">Add first credits</a>
-      <a th:if="${selectedUser == null}" th:href="@{/admin}" class="btn btn-primary">Open Admin Setup</a>
+      <a th:if="${selectedUser != null and canAddCredits == true and isReadOnlyView != true}" th:href="@{/transactions/new(type='TOPUP')}" class="btn btn-primary">Add first credits</a>
+      <a th:if="${showAdminNav == true and selectedUser == null}" th:href="@{/admin}" class="btn btn-primary">Open Admin Setup</a>
     </div>
   </div>
 
@@ -88,7 +88,7 @@
           <span class="asset-icon-disc" th:title="${'Asset code: ' + b.assetCode()}">
             <th:block th:replace="~{fragments/icons :: vc-icon(${ui.assetIconName(b.assetCode())}, 'vc-icon-sm')}" />
           </span>
-          <a th:href="@{/history(email=${selectedEmail},assetCode=${b.assetCode()})}"
+          <a th:href="@{/history(viewAs=${viewAsEmail != null and viewAsEmail != '' ? viewAsEmail : null},assetCode=${b.assetCode()})}"
              class="balance-card-link"
              style="font-weight: 700; color: var(--ink); font-size: 0.98rem;"
              th:text="${ui.friendlyAssetLabel(b.assetCode())}">Gold Coins</a>
@@ -116,8 +116,8 @@
                   th:text="${chg.timestamp()}">just now</time>
             <span th:if="${chg == null or !chg.hasHistory()}" class="t-muted">No activity yet</span>
           </div>
-          <a th:if="${b.balance() == 0}"
-             th:href="@{/transactions/new(email=${selectedEmail},type='TOPUP')}"
+          <a th:if="${b.balance() == 0 and canAddCredits == true and isReadOnlyView != true}"
+             th:href="@{/transactions/new(type='TOPUP')}"
              class="balance-card-inline-action">+ Add credits</a>
         </div>
       </div>
@@ -139,6 +139,10 @@
                   fill="none"
                   th:attr="stroke=${strokeColor},points=${spark.points()}"
                   stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+        <circle th:if="${spark != null and spark.hasData()}"
+                class="vc-live-ring"
+                r="4" fill="none" stroke-width="1.6"
+                th:attr="cx=${spark.lastDotX()},cy=${spark.lastDotY()},stroke=${strokeColor}" />
         <circle th:if="${spark != null and spark.hasData()}"
                 r="3.5" stroke="white" stroke-width="1.5"
                 th:attr="cx=${spark.lastDotX()},cy=${spark.lastDotY()},fill=${strokeColor}" />
@@ -295,7 +299,7 @@
       </div>
 
       <div class="activity-donut-layout" th:if="${activitySummary != null}">
-        <svg class="vc-donut-svg" viewBox="0 0 120 120" role="img" th:attr="aria-label=${'Activity breakdown donut across ' + totalActivity + ' transactions'}">
+        <svg class="vc-donut-svg vc-donut-draw" viewBox="0 0 120 120" role="img" th:attr="aria-label=${'Activity breakdown donut across ' + totalActivity + ' transactions'}">
           <circle cx="60" cy="60" r="46" fill="none" stroke="var(--primary-soft)" stroke-width="14" />
           <g transform="rotate(-90 60 60)" th:if="${totalActivity > 0}">
             <circle th:each="item : ${activitySummary}"
@@ -347,7 +351,7 @@
         </span>
         <h2>Recent Transactions</h2>
       </div>
-      <a th:href="@{/history(email=${selectedEmail})}" class="btn btn-secondary btn-sm">
+      <a th:href="@{/history(viewAs=${viewAsEmail != null and viewAsEmail != '' ? viewAsEmail : null})}" class="btn btn-secondary btn-sm">
         <span>View all history</span>
         <th:block th:replace="~{fragments/icons :: vc-icon('arrow-right', 'vc-icon-sm')}" />
       </a>
@@ -355,7 +359,7 @@
 
     <div th:if="${recentTransactions == null or recentTransactions.isEmpty()}" class="empty-state" style="padding: var(--space-5) var(--space-3);">
       <p class="t-muted">No transactions recorded yet for this wallet.</p>
-      <a th:href="@{/transactions/new(email=${selectedEmail},type='TOPUP')}" class="btn btn-primary btn-sm">Create first transaction</a>
+      <a th:if="${isReadOnlyView != true}" th:href="@{/transactions/new}" class="btn btn-primary btn-sm">Create first transaction</a>
     </div>
 
     <div th:if="${recentTransactions != null and !recentTransactions.isEmpty()}" class="table-wrap responsive-table-wrap">
@@ -372,7 +376,7 @@
         </thead>
         <tbody>
           <tr th:each="tx : ${recentTransactions}"
-              th:attr="data-href=@{/transactions/{id}(id=${tx.transactionId()},email=${selectedEmail})}">
+              th:attr="data-href=@{/transactions/{id}(id=${tx.transactionId()},viewAs=${viewAsEmail != null and viewAsEmail != '' ? viewAsEmail : null})}">
             <td>
               <div style="display: flex; align-items: center; gap: 10px;">
                 <span class="asset-icon-disc" style="width: 30px; height: 30px;"
@@ -405,7 +409,7 @@
                     th:text="${tx.createdAt()}">just now</time>
             </td>
             <td style="text-align: right;">
-              <a th:href="@{/transactions/{id}(id=${tx.transactionId()},email=${selectedEmail})}"
+              <a th:href="@{/transactions/{id}(id=${tx.transactionId()},viewAs=${viewAsEmail != null and viewAsEmail != '' ? viewAsEmail : null})}"
                  class="btn btn-ghost btn-sm" style="min-height: 34px;"
                  th:title="${'Reference ID: ' + tx.transactionId()}">Inspect</a>
             </td>
@@ -417,7 +421,7 @@
     <!-- Mobile Card Fallback -->
     <div th:if="${recentTransactions != null and !recentTransactions.isEmpty()}" class="mobile-tx-cards">
       <a th:each="tx : ${recentTransactions}"
-         th:href="@{/transactions/{id}(id=${tx.transactionId()},email=${selectedEmail})}"
+         th:href="@{/transactions/{id}(id=${tx.transactionId()},viewAs=${viewAsEmail != null and viewAsEmail != '' ? viewAsEmail : null})}"
          class="mobile-tx-card">
         <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
           <strong th:text="${ui.friendlyTypeLabel(tx.transactionType(), tx.direction())}">Added credits</strong>

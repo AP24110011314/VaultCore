@@ -105,6 +105,7 @@
   .vc-header-inner { padding: 10px var(--space-4); }
   .vc-nav { display: none; }
   .vc-cmdk-trigger { display: none; }
+  .vc-header-palette { display: none; }
   #userSwitcherName {
     max-width: 110px;
     overflow: hidden;
@@ -254,9 +255,9 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .hero-banner::after { animation: vcHeroShimmer 12s ease-in-out infinite alternate; }
-  .vc-hero-dial { animation: vcHeroFloat 6s ease-in-out infinite alternate; }
-  .vc-hero-dial-inner { transform-origin: 70px 70px; animation: vcHeroRotate 46s linear infinite; }
+  .hero-banner::after { animation: vcHeroShimmer 8s ease-in-out infinite alternate; }
+  .vc-hero-dial { animation: vcHeroFloat 4.8s ease-in-out infinite alternate; }
+  .vc-hero-dial-inner { transform-origin: 70px 70px; animation: vcHeroRotate 22s linear infinite; }
 }
 
 @keyframes vcHeroShimmer {
@@ -265,8 +266,8 @@
 }
 
 @keyframes vcHeroFloat {
-  from { transform: translateY(-4px); }
-  to { transform: translateY(4px); }
+  from { transform: translateY(-5px) scale(0.99); }
+  to { transform: translateY(5px) scale(1.02); }
 }
 
 @keyframes vcHeroRotate {
@@ -278,8 +279,40 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  opacity: 0.36;
+  opacity: 0.48;
   pointer-events: none;
+}
+
+.balance-card:hover .asset-icon-disc {
+  transform: scale(1.1) rotate(-5deg);
+}
+
+.asset-icon-disc {
+  transition: transform var(--dur-med) var(--ease-spring);
+}
+
+.vc-live-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .vc-live-ring { animation: vcLiveDotPulse 2.4s ease-out infinite; }
+  .vc-donut-draw {
+    animation: vcDonutIn 760ms var(--ease-spring) 120ms both;
+    transform-origin: 60px 60px;
+  }
+}
+
+@keyframes vcLiveDotPulse {
+  0% { transform: scale(1); opacity: 0.72; }
+  75% { transform: scale(2.4); opacity: 0; }
+  100% { transform: scale(2.4); opacity: 0; }
+}
+
+@keyframes vcDonutIn {
+  from { transform: scale(0.86) rotate(-18deg); opacity: 0.25; }
+  to { transform: scale(1) rotate(0deg); opacity: 1; }
 }
 
 @media (max-width: 720px) {
@@ -791,3 +824,140 @@
   background: var(--primary-soft);
   color: var(--primary-text);
 }
+
+/* ---- Auth Pages, Password Strength, View-As Banner & Account Menu ---- */
+.vc-password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.vc-password-wrap .vc-input {
+  padding-right: 68px;
+}
+
+.vc-password-toggle {
+  position: absolute;
+  right: 6px;
+  min-height: 30px;
+  padding: 0 10px;
+  font-size: 0.78rem;
+}
+
+.vc-strength-box {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-s);
+  background: var(--zebra-row);
+  border: 1px solid var(--glass-border);
+}
+
+.vc-strength-track {
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.25);
+  overflow: hidden;
+}
+
+.vc-strength-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.22s ease, background-color 0.22s ease;
+}
+
+.vc-strength-fill.is-weak { background: var(--danger); }
+.vc-strength-fill.is-fair { background: var(--accent); }
+.vc-strength-fill.is-good { background: var(--primary); }
+.vc-strength-fill.is-strong { background: var(--success); }
+
+.vc-demo-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-s);
+  background: var(--zebra-row);
+  border: 1px solid var(--glass-border);
+}
+
+.vc-account-menu {
+  width: 268px;
+  padding: var(--space-3);
+}
+
+.vc-account-head {
+  padding-bottom: 10px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--row-divider);
+}
+
+.vc-account-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 10px;
+  border-radius: var(--radius-s);
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 0.86rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  text-align: left;
+}
+
+.vc-account-item:hover,
+.vc-account-item:focus-visible {
+  background: var(--primary-soft);
+  color: var(--primary-text);
+}
+
+.vc-account-item-danger {
+  color: var(--danger);
+}
+
+.vc-account-item-danger:hover,
+.vc-account-item-danger:focus-visible {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.vc-viewas-banner {
+  margin-bottom: var(--space-4);
+}
+
+.vc-receiver-verify-row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.vc-receiver-verify-row .vc-input {
+  flex: 1;
+}
+
+.vc-verified-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--success-bg);
+  color: var(--success);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.vc-admin-user-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+

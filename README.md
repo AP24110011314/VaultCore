@@ -17,11 +17,11 @@
 - 🔒 **Deadlock-Free Row-Level Locking**: Pessimistic write locks (`SELECT ... FOR UPDATE`) acquired in strict ascending UUID order across all operations (`TOPUP`, `BONUS`, `SPEND`, `TRANSFER`, `REVERSAL`).
 - ⚡ **Strict Idempotency**: Fast-path cache lookup, lock-level recheck, and database unique constraints guarantee that duplicate requests return original results with HTTP `200 OK` without applying side-effects twice.
 - 📊 **Insights, Filters & CSV Export**: Balance history sparklines, filterable transaction history, formula-injection-safe CSV export, and transaction ledger drill-down.
-- 🛡️ **Operations, Migrations & Optional Security**: Flyway versioned migrations (`ddl-auto: validate`), Actuator health/metrics, `X-Request-Id` correlation, scheduled reconciliation, and optional Spring Security (`ADMIN` / `CLIENT`).
+- 🛡️ **Authentication, Authorization & Anti-IDOR**: Always-on Spring Security with BCrypt (`strength=12`) credentials, form login + HTTP Basic API auth, session fixation rotation, CSRF protection, strict `script-src 'self'` CSP, brute-force account lockout & IP throttling, per-user authorization, idempotency key ownership enforcement, and non-disclosure (`404`) for third-party transactions. See [SECURITY.md](docs/SECURITY.md).
 - 🎨 **Vivid Glass v3 Web UI (`aurora | mint | sunrise | ocean`)**: Offline server-rendered Thymeleaf interface with four config-driven light palettes, vivid drifting backdrop blobs, per-asset colour identities, animated SVG hero/chart reveals, interactive Balance Trend area charts, Activity donut breakdown, guided 3-step transactions, command palette (`Cmd/Ctrl+K`), keyboard shortcuts, and mobile bottom bar.
 - 🚀 **Offline-First & CDN-Free**: All styles (`palettes.css`, `tokens.css`, `base.css`, `components.css`, `pages.css`), inline SVG icons, logos, and vanilla scripts are self-contained in the repository with zero external CDN or npm dependencies.
 - 🐳 **Production-Ready Docker**: Multi-stage lightweight Alpine build running under a non-root security profile (`appuser`).
-- 🧪 **Tested Against H2 & PostgreSQL 16**: Automated H2 (`83` tests) and PostgreSQL 16 Testcontainers (`27` tests) suites covering ledger math, concurrency contention, idempotency, REST APIs, multi-palette rendering, XSS escaping, and reconciliation.
+- 🧪 **Tested Against H2 & PostgreSQL 16**: Automated H2 (`87` tests) and PostgreSQL 16 Testcontainers (`29` tests) suites covering ledger math, concurrency contention, idempotency, REST APIs, multi-palette rendering, XSS escaping, authentication, authorization/anti-IDOR, lockouts, and reconciliation.
 
 ---
 
@@ -54,7 +54,8 @@
 | 🗄️ [**Database & Ledger**](docs/DATABASE.md) | Entity schemas, constraints, invariants, audit queries, and seed data. |
 | 🔌 [**API Reference**](docs/API.md) | Endpoints, JSON payloads, HTTP status codes, error models, and curl examples. |
 | 🛡️ [**Concurrency & Idempotency**](docs/CONCURRENCY_AND_IDEMPOTENCY.md) | Locking hierarchy, deadlock prevention, race recovery, and performance trade-offs. |
-| 🧪 [**Testing Strategy**](docs/TESTING.md) | Unit, integration, web slice, UI template, and multithreaded concurrency tests. |
+| 🔐 [**Security & Authorization**](docs/SECURITY.md) | Authentication, role matrix, anti-IDOR rules, lockouts, CSP, and prod guardrails. |
+| 🧪 [**Testing Strategy**](docs/TESTING.md) | Unit, integration, web slice, UI template, security, and multithreaded concurrency tests. |
 | 📋 [**Implementation Plan**](docs/IMPLEMENTATION_PLAN.md) | Staged milestone roadmap and definitions of done. |
 | 📜 [**Commit History Plan**](docs/COMMIT_PLAN.md) | Milestone development commits with exact git command blueprints. |
 
@@ -87,8 +88,10 @@ docker compose up --build
 - **VaultCore Web UI**: `http://localhost:8080/`
 - **New Transaction / Transfer Form**: `http://localhost:8080/transactions/new`
 - **Transaction History & CSV Export**: `http://localhost:8080/history`
-- **Ledger Audit & Reconciliation**: `http://localhost:8080/audit`
-- **Admin Setup**: `http://localhost:8080/admin`
+- **Ledger Audit & Reconciliation**: `http://localhost:8080/audit` (`ADMIN`)
+- **Admin Setup**: `http://localhost:8080/admin` (`ADMIN`)
+- **Login / Register**: `http://localhost:8080/login` · `http://localhost:8080/register`
+- **Dev Seed Credentials** *(local/dev profiles only; disabled in `prod`)*: User `aditisingh@gmail.com` / `VaultCoreUser!2026` · User `priyajha@gmail.com` / `VaultCoreUser!2026` · Admin `admin@vaultcore.local` / `VaultCoreAdmin!2026`
 - **Base REST API URL**: `http://localhost:8080/api/v1`
 - **Actuator Health & Metrics**: `http://localhost:8080/actuator/health`
 - **Interactive Swagger UI**: `http://localhost:8080/swagger-ui.html`
@@ -168,9 +171,10 @@ Executes a `TOPUP`, `BONUS`, or `SPEND` operation.
 - Returns **`201 Created`** for new transactions.
 - Returns **`200 OK`** for idempotent replays (with exact historical `balanceAfter`).
 
-#### Request Example (`TOPUP`)
+#### Request Example (`TOPUP`, Admin)
 ```bash
-curl -X POST http://localhost:8080/api/v1/transactions \
+curl -u "admin@vaultcore.local:VaultCoreAdmin!2026" \
+  -X POST http://localhost:8080/api/v1/transactions \
   -H "Content-Type: application/json" \
   -d '{
     "type": "TOPUP",
@@ -195,11 +199,11 @@ curl -X POST http://localhost:8080/api/v1/transactions \
 
 ---
 
-### 2. Check Wallet Balances
-- Single asset: `GET /api/v1/balance?email={email}&assetCode={assetCode}` (also supported at `/api/v1/wallet/balance`)
-- All assets: `GET /api/v1/balances?email={email}`
+### 2. Check Wallet Balances (Authenticated Principal)
+- Single asset: `GET /api/v1/balance?assetCode={assetCode}` (also supported at `/api/v1/wallet/balance`)
+- All assets: `GET /api/v1/balances` (optional `?email=` allowed for `ADMIN` only)
 
-#### Response (`GET /api/v1/balances?email=aditisingh@gmail.com`)
+#### Response (`GET /api/v1/balances` as `aditisingh@gmail.com`)
 ```json
 [
   { "assetCode": "GOLD_COINS", "assetName": "Gold Coins", "balance": 600 },
@@ -211,9 +215,9 @@ curl -X POST http://localhost:8080/api/v1/transactions \
 ---
 
 ### 3. Transaction History
-`GET /api/v1/transactions?email={email}&page={page}&size={size}`
+`GET /api/v1/transactions?page={page}&size={size}`
 
-Returns transactions involving accounts owned by the user, ordered newest first. Optional `page` and `size` parameters provide pagination while maintaining a plain array response format.
+Returns transactions involving accounts owned by the authenticated user (or target user for `ADMIN`), ordered newest first. Optional `page` and `size` parameters provide pagination while maintaining a plain array response format.
 
 #### Response (`200 OK`)
 ```json
@@ -231,7 +235,7 @@ Returns transactions involving accounts owned by the user, ordered newest first.
 
 ---
 
-### 4. Ledger Reconciliation Audit
+### 4. Ledger Reconciliation Audit (`ADMIN`)
 `GET /api/v1/audit/reconciliation`
 
 Verifies that the entire system balances to zero (`∑ balances == 0`), lists Treasury accounts, and proves that 100% of cached balances equal their ledger entry sums.
@@ -312,8 +316,8 @@ VAULTCORE_UI_PALETTE=mint docker compose up --build
 
 - **Single Treasury Row Serialization**: Every `TOPUP`, `BONUS`, `SPEND`, and Treasury-backed `REVERSAL` for an asset locks that asset's single `SYSTEM` account row (`SELECT ... FOR UPDATE`), serializing throughput per asset. Sharding the Treasury (`hash(user) % N`) is documented in [CONCURRENCY_AND_IDEMPOTENCY.md](docs/CONCURRENCY_AND_IDEMPOTENCY.md).
 - **Upgrading Pre-Flyway Databases**: Databases originally created with `spring.jpa.hibernate.ddl-auto=update` before Flyway was introduced must set `SPRING_FLYWAY_BASELINE_ON_MIGRATE=true` (with baseline version `1`) on the first startup so Flyway baselines `V1` and applies `V2+`.
-- **Optional Security Default**: `VAULTCORE_SECURITY_ENABLED` defaults to `false` for friction-free local testing. Set it to `true` with `VAULTCORE_ADMIN_PASSWORD` and `VAULTCORE_CLIENT_API_KEY` before exposing to untrusted networks.
-- **Browser UI Verification**: Live desktop (`1440px`) and mobile (`360px`) screenshots, reduced motion, fallback rendering, and overflow checks across all four palettes are recorded in [UI_VERIFICATION.md](docs/UI_VERIFICATION.md).
+- **Production Profile Requirements**: In `SPRING_PROFILES_ACTIVE=prod`, `VAULTCORE_ADMIN_PASSWORD` is mandatory (`>= 12` characters and not the dev default) or startup fails fast; dev seed passwords are unset (`password_hash=NULL`). Set `VAULTCORE_SESSION_COOKIE_SECURE=true` behind HTTPS.
+- **Browser UI Verification**: Live desktop (`1440px`) and mobile (`360px`) screenshots, reduced motion, fallback rendering, and overflow checks across all four palettes are recorded in [UI_VERIFICATION.md](docs/UI_VERIFICATION.md); latest authentication & authorization checks are recorded in [AUTH_VERIFICATION.md](docs/AUTH_VERIFICATION.md).
 
 ---
 

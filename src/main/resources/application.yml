@@ -1,5 +1,12 @@
 server:
   port: ${PORT:8080}
+  servlet:
+    session:
+      timeout: ${VAULTCORE_SESSION_TIMEOUT:30m}
+      cookie:
+        http-only: true
+        same-site: lax
+        secure: ${VAULTCORE_SESSION_COOKIE_SECURE:false}
 
 spring:
   application:
@@ -61,10 +68,17 @@ vaultcore:
     initial-delay-ms: ${VAULTCORE_RECONCILIATION_INITIAL_DELAY_MS:10000}
     fixed-delay-ms: ${VAULTCORE_RECONCILIATION_INTERVAL_MS:300000}
   security:
-    enabled: ${VAULTCORE_SECURITY_ENABLED:false}
-    admin-username: ${VAULTCORE_ADMIN_USERNAME:admin}
-    admin-password: ${VAULTCORE_ADMIN_PASSWORD:}
-    client-api-key: ${VAULTCORE_CLIENT_API_KEY:}
+    admin-email: ${VAULTCORE_ADMIN_EMAIL:admin@vaultcore.local}
+    # Dev-only default credentials; production profile clears these and refuses startup without an explicit secret >= 12 chars
+    admin-password: ${VAULTCORE_ADMIN_PASSWORD:VaultCoreAdmin!2026}
+    seed-password: ${VAULTCORE_SEED_PASSWORD:VaultCoreUser!2026}
+    self-service-topup: ${VAULTCORE_SECURITY_SELF_SERVICE_TOPUP:false}
+  auth:
+    registration-enabled: ${VAULTCORE_AUTH_REGISTRATION_ENABLED:true}
+    max-failed-attempts: ${VAULTCORE_AUTH_MAX_FAILED_ATTEMPTS:5}
+    lockout-minutes: ${VAULTCORE_AUTH_LOCKOUT_MINUTES:10}
+    ip-throttle-per-minute: ${VAULTCORE_AUTH_IP_THROTTLE_PER_MINUTE:20}
+    lookup-rate-limit-per-minute: ${VAULTCORE_AUTH_LOOKUP_RATE_LIMIT_PER_MINUTE:20}
   ui:
     kit-enabled: ${VAULTCORE_UI_KIT_ENABLED:true}
     palette: ${VAULTCORE_UI_PALETTE:aurora}

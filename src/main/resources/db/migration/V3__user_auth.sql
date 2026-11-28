@@ -1,0 +1,10 @@
+ALTER TABLE users
+    ADD COLUMN password_hash VARCHAR(100),
+    ADD COLUMN role VARCHAR(10) NOT NULL DEFAULT 'USER',
+    ADD COLUMN enabled BOOLEAN NOT NULL DEFAULT TRUE,
+    ADD COLUMN failed_attempts INT NOT NULL DEFAULT 0,
+    ADD COLUMN locked_until TIMESTAMPTZ NULL,
+    ADD COLUMN last_login_at TIMESTAMPTZ NULL;
+
+ALTER TABLE users
+    ADD CONSTRAINT users_role_check CHECK (role IN ('USER', 'ADMIN'));

@@ -7,6 +7,7 @@ import com.vaultcore.wallet.dto.response.AdminAccountResponseDto;
 import com.vaultcore.wallet.dto.response.AssetResponseDto;
 import com.vaultcore.wallet.dto.response.UserResponseDto;
 import com.vaultcore.wallet.enums.AccountType;
+import com.vaultcore.wallet.enums.Role;
 import com.vaultcore.wallet.exception.ResourceNotFoundException;
 import com.vaultcore.wallet.model.Account;
 import com.vaultcore.wallet.model.Asset;
@@ -14,6 +15,7 @@ import com.vaultcore.wallet.model.User;
 import com.vaultcore.wallet.repository.AccountRepository;
 import com.vaultcore.wallet.repository.AssetRepository;
 import com.vaultcore.wallet.repository.UserRepository;
+import java.time.Instant;
 import java.util.Locale;
 import java.util.Optional;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -43,17 +45,31 @@ public class AdminService {
         String normalizedEmail = request.email().trim().toLowerCase(Locale.ROOT);
         Optional<User> existing = userRepository.findByEmailIgnoreCase(normalizedEmail);
         if (existing.isPresent()) {
-            User u = existing.get();
-            return new AdminResult<>(new UserResponseDto(u.getId(), u.getName(), u.getEmail()), false);
+            return new AdminResult<>(toUserDto(existing.get()), false);
         }
 
         try {
-            User saved = userRepository.saveAndFlush(new User(null, request.name().trim(), normalizedEmail));
-            return new AdminResult<>(new UserResponseDto(saved.getId(), saved.getName(), saved.getEmail()), true);
+            User created = new User(null, request.name().trim(), normalizedEmail);
+            created.setRole(Role.USER);
+            created.setEnabled(true);
+            User saved = userRepository.saveAndFlush(created);
+            return new AdminResult<>(toUserDto(saved), true);
         } catch (DataIntegrityViolationException ex) {
             User u = userRepository.findByEmailIgnoreCase(normalizedEmail).orElseThrow(() -> ex);
-            return new AdminResult<>(new UserResponseDto(u.getId(), u.getName(), u.getEmail()), false);
+            return new AdminResult<>(toUserDto(u), false);
         }
+    }
+
+    private UserResponseDto toUserDto(User u) {
+        return new UserResponseDto(
+                u.getId(),
+                u.getName(),
+                u.getEmail(),
+                u.getRole() != null ? u.getRole().name() : "USER",
+                u.isEnabled(),
+                u.getPasswordHash() != null && !u.getPasswordHash().isBlank(),
+                u.isLockedAt(Instant.now())
+        );
     }
 
     @Transactional

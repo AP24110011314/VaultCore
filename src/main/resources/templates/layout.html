@@ -13,20 +13,22 @@
   <link rel="stylesheet" th:href="@{/css/base.css}" />
   <link rel="stylesheet" th:href="@{/css/components.css}" />
   <link rel="stylesheet" th:href="@{/css/pages.css}" />
+  <script th:src="@{/js/palette-init.js}"></script>
 </head>
-<body th:attr="data-active-nav=${activeNav ?: ''},data-selected-email=${selectedEmail ?: ''}">
+<body th:attr="data-active-nav=${activeNav ?: ''},data-selected-email=${selectedEmail ?: ''},data-own-email=${currentUser != null ? currentUser.email() : ''},data-view-as=${viewAsEmail ?: ''},data-is-admin=${showAdminNav == true},data-is-authenticated=${currentUser != null}">
   <div class="vc-living-bg" aria-hidden="true">
     <div class="vc-aurora-band"></div>
     <div class="vc-blob vc-blob-1"></div>
     <div class="vc-blob vc-blob-2"></div>
     <div class="vc-blob vc-blob-3"></div>
+    <div class="vc-cursor-aura" id="vcCursorAura"></div>
   </div>
   <div class="vc-noise-layer" aria-hidden="true"></div>
   <a class="skip-link" href="#main-content">Skip to main content</a>
 
   <header class="vc-header">
     <div class="vc-header-inner">
-      <a th:href="@{/(email=${selectedEmail})}" class="vc-brand" aria-label="VaultCore Dashboard">
+      <a th:href="${currentUser != null} ? @{/(viewAs=${viewAsEmail != null and viewAsEmail != '' ? viewAsEmail : null})} : @{/login}" class="vc-brand" aria-label="VaultCore">
         <svg class="vc-brand-dial" width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true">
           <rect x="2" y="2" width="32" height="32" rx="10" style="fill: var(--primary);"/>
           <circle cx="18" cy="18" r="10" style="stroke: rgba(255,255,255,0.72);" stroke-width="2"/>
@@ -36,56 +38,53 @@
         <span>VaultCore</span>
       </a>
 
-      <nav class="vc-nav" aria-label="Primary navigation">
-        <a th:href="@{/(email=${selectedEmail})}" class="vc-nav-link" th:classappend="${activeNav == 'dashboard'} ? ' active' : ''">
+      <nav th:if="${currentUser != null}" class="vc-nav" aria-label="Primary navigation">
+        <a th:href="@{/(viewAs=${viewAsEmail != null and viewAsEmail != '' ? viewAsEmail : null})}" class="vc-nav-link" th:classappend="${activeNav == 'dashboard'} ? ' active' : ''">
           <th:block th:replace="~{fragments/icons :: vc-icon('dashboard', 'vc-icon-sm')}" />
           <span>Dashboard</span>
         </a>
-        <a th:href="@{/transactions/new(email=${selectedEmail})}" class="vc-nav-link" th:classappend="${activeNav == 'new-transaction'} ? ' active' : ''">
+        <a th:href="@{/transactions/new}" class="vc-nav-link" th:classappend="${activeNav == 'new-transaction'} ? ' active' : ''">
           <th:block th:replace="~{fragments/icons :: vc-icon('send', 'vc-icon-sm')}" />
           <span>New Transaction</span>
         </a>
-        <a th:href="@{/history(email=${selectedEmail})}" class="vc-nav-link" th:classappend="${activeNav == 'history'} ? ' active' : ''">
+        <a th:href="@{/history(viewAs=${viewAsEmail != null and viewAsEmail != '' ? viewAsEmail : null})}" class="vc-nav-link" th:classappend="${activeNav == 'history'} ? ' active' : ''">
           <th:block th:replace="~{fragments/icons :: vc-icon('history', 'vc-icon-sm')}" />
           <span>History</span>
         </a>
-        <a th:if="${showAdminNav == null or showAdminNav}" th:href="@{/audit}" class="vc-nav-link" th:classappend="${activeNav == 'audit'} ? ' active' : ''">
+        <a th:if="${showAdminNav == true}" th:href="@{/audit}" class="vc-nav-link" th:classappend="${activeNav == 'audit'} ? ' active' : ''">
           <th:block th:replace="~{fragments/icons :: vc-icon('audit', 'vc-icon-sm')}" />
           <span>Audit</span>
         </a>
-        <a th:if="${showAdminNav == null or showAdminNav}" th:href="@{/admin}" class="vc-nav-link" th:classappend="${activeNav == 'admin'} ? ' active' : ''">
+        <a th:if="${showAdminNav == true}" th:href="@{/admin}" class="vc-nav-link" th:classappend="${activeNav == 'admin'} ? ' active' : ''">
           <th:block th:replace="~{fragments/icons :: vc-icon('admin', 'vc-icon-sm')}" />
           <span>Admin</span>
         </a>
       </nav>
 
       <div class="vc-header-actions">
-        <button type="button" id="cmdkTrigger" class="btn btn-secondary btn-sm vc-cmdk-trigger" aria-label="Open quick navigation palette" title="Quick jump (Ctrl+K or Cmd+K)">
+        <button th:if="${currentUser != null}" type="button" id="cmdkTrigger" class="btn btn-secondary btn-sm vc-cmdk-trigger" aria-label="Open quick navigation palette" title="Quick jump (Ctrl+K or Cmd+K)">
           <th:block th:replace="~{fragments/icons :: vc-icon('search', 'vc-icon-sm')}" />
           <span class="vc-cmdk-btn-label">Jump</span>
           <span class="vc-kbd">⌘K</span>
         </button>
 
-        <!-- Searchable User Switcher Combobox (also maintains synced hidden select for script compatibility) -->
-        <div class="vc-combobox" th:if="${users != null and !users.isEmpty()}">
-          <select id="userSelector" class="sr-only" aria-label="Select wallet user">
+        <!-- Admin-Only Read-Only View-As Picker -->
+        <div class="vc-combobox" th:if="${showAdminNav == true and users != null and !users.isEmpty()}">
+          <select id="userSelector" class="sr-only" aria-label="View wallet as user (read-only)">
             <option th:each="u : ${users}"
                     th:value="${u.email()}"
                     th:text="${u.name() + ' (' + u.email() + ')'}"
                     th:selected="${u.email() == selectedEmail}">User</option>
           </select>
-          <button type="button" id="userSwitcherBtn" class="vc-combobox-trigger" aria-haspopup="listbox" aria-expanded="false" aria-controls="userSwitcherMenu">
-            <span class="avatar-ring">
-              <span class="avatar-pill" id="userSwitcherAvatar"
-                    th:text="${selectedUser != null and selectedUser.name() != null and !selectedUser.name().isEmpty()} ? ${#strings.toUpperCase(#strings.substring(selectedUser.name(), 0, 1))} : 'U'">U</span>
-            </span>
+          <button type="button" id="userSwitcherBtn" class="vc-combobox-trigger" aria-haspopup="listbox" aria-expanded="false" aria-controls="userSwitcherMenu" title="Admin view-as inspector">
+            <span class="t-xs t-muted" style="font-weight: 700;">View:</span>
             <span id="userSwitcherName" th:text="${selectedUser != null} ? ${selectedUser.name()} : 'Select wallet'">Select wallet</span>
             <th:block th:replace="~{fragments/icons :: vc-icon('chevron-down', 'vc-icon-sm')}" />
           </button>
 
-          <div id="userSwitcherMenu" class="vc-combobox-menu vc-glass-3 vc-hidden" role="dialog" aria-label="Switch active wallet">
+          <div id="userSwitcherMenu" class="vc-combobox-menu vc-glass-3 vc-hidden" role="dialog" aria-label="Inspect wallet (read-only)">
             <label for="userSwitcherSearch" class="sr-only">Filter wallets by name or email</label>
-            <input id="userSwitcherSearch" type="search" class="vc-input vc-select-sm" placeholder="Search name or email..." autocomplete="off" />
+            <input id="userSwitcherSearch" type="search" class="vc-input vc-select-sm" placeholder="Inspect user wallet..." autocomplete="off" />
             <ul id="userSwitcherList" class="vc-combobox-list" role="listbox" aria-label="Wallets">
               <li th:each="u : ${users}" role="none">
                 <button type="button"
@@ -105,8 +104,79 @@
           </div>
         </div>
 
+        <!-- Authenticated Session Account Menu -->
+        <div th:if="${currentUser != null}" style="position: relative;">
+          <button type="button" id="accountMenuBtn" class="vc-combobox-trigger" aria-haspopup="menu" aria-expanded="false" aria-controls="accountMenuPopover" aria-label="Open account menu">
+            <span class="avatar-ring">
+              <span class="avatar-pill" id="userSwitcherAvatar"
+                    th:text="${currentUser.name() != null and !currentUser.name().isEmpty()} ? ${#strings.toUpperCase(#strings.substring(currentUser.name(), 0, 1))} : 'U'">U</span>
+            </span>
+            <span th:text="${currentUser.name()}">Account</span>
+            <th:block th:replace="~{fragments/icons :: vc-icon('chevron-down', 'vc-icon-sm')}" />
+          </button>
+
+          <div id="accountMenuPopover" class="vc-popover vc-glass-3 vc-account-menu vc-hidden" role="menu" aria-label="Signed-in account">
+            <div class="vc-account-head">
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                <strong style="font-size: 0.92rem;" th:text="${currentUser.name()}">User</strong>
+                <span class="badge" th:classappend="${currentUser.role() == 'ADMIN'} ? 'badge-amber' : 'badge-info'" th:text="${currentUser.role()}">USER</span>
+              </div>
+              <div class="t-xs t-muted" style="margin-top: 2px; word-break: break-all;" th:text="${currentUser.email()}">email</div>
+            </div>
+            <a th:href="@{/account/password}" class="vc-account-item" role="menuitem">
+              <th:block th:replace="~{fragments/icons :: vc-icon('lock', 'vc-icon-sm')}" />
+              <span>Change password</span>
+            </a>
+            <form th:action="@{/logout}" method="post" style="margin: 0;">
+              <button type="submit" class="vc-account-item vc-account-item-danger" role="menuitem">
+                <th:block th:replace="~{fragments/icons :: vc-icon('arrow-right', 'vc-icon-sm')}" />
+                <span>Sign out</span>
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <!-- Light Palette Switcher -->
+        <div class="vc-header-palette" style="position: relative;">
+          <button type="button" id="paletteSwitcherBtn" class="btn btn-secondary btn-sm" style="gap: 7px; min-height: 40px; padding: 0 11px;" aria-haspopup="menu" aria-expanded="false" aria-controls="paletteSwitcherMenu" aria-label="Switch color palette" title="Switch light glass palette">
+            <span class="palette-swatch-dot palette-swatch-aurora" id="paletteActiveSwatch" aria-hidden="true"></span>
+            <span class="vc-cmdk-btn-label" id="paletteActiveLabel">Aurora</span>
+            <th:block th:replace="~{fragments/icons :: vc-icon('chevron-down', 'vc-icon-sm')}" />
+          </button>
+          <div id="paletteSwitcherMenu" class="palette-menu vc-glass-3 vc-hidden" role="menu" aria-label="Choose UI palette">
+            <button type="button" class="palette-option" role="menuitemradio" data-set-palette="aurora" aria-checked="true">
+              <span style="display: inline-flex; align-items: center; gap: 9px;">
+                <span class="palette-swatch-dot palette-swatch-aurora" aria-hidden="true"></span>
+                <span>Aurora</span>
+              </span>
+              <span class="t-xs t-muted" data-palette-check>Active</span>
+            </button>
+            <button type="button" class="palette-option" role="menuitemradio" data-set-palette="mint" aria-checked="false">
+              <span style="display: inline-flex; align-items: center; gap: 9px;">
+                <span class="palette-swatch-dot palette-swatch-mint" aria-hidden="true"></span>
+                <span>Mint</span>
+              </span>
+              <span class="t-xs t-muted" data-palette-check></span>
+            </button>
+            <button type="button" class="palette-option" role="menuitemradio" data-set-palette="sunrise" aria-checked="false">
+              <span style="display: inline-flex; align-items: center; gap: 9px;">
+                <span class="palette-swatch-dot palette-swatch-sunrise" aria-hidden="true"></span>
+                <span>Sunrise</span>
+              </span>
+              <span class="t-xs t-muted" data-palette-check></span>
+            </button>
+            <button type="button" class="palette-option" role="menuitemradio" data-set-palette="ocean" aria-checked="false">
+              <span style="display: inline-flex; align-items: center; gap: 9px;">
+                <span class="palette-swatch-dot palette-swatch-ocean" aria-hidden="true"></span>
+                <span>Ocean</span>
+              </span>
+              <span class="t-xs t-muted" data-palette-check></span>
+            </button>
+          </div>
+        </div>
+
         <!-- Contextual Glossary Help Popover -->
-        <div style="position: relative;">
+        <div th:if="${currentUser != null}" style="position: relative;">
           <button type="button" id="glossaryToggleBtn" class="btn btn-secondary btn-icon" aria-expanded="false" aria-controls="glossaryPopover" aria-label="Wallet glossary and help" title="Glossary and help">
             <th:block th:replace="~{fragments/icons :: vc-icon('help', 'vc-icon-sm')}" />
           </button>
@@ -147,7 +217,7 @@
 
   <main id="main-content" class="app-main" tabindex="-1">
     <!-- Offline / Network Disruption Banner -->
-    <div id="offlineBanner" class="vc-banner vc-banner-amber vc-hidden" role="status" aria-live="polite">
+    <div th:if="${currentUser != null}" id="offlineBanner" class="vc-banner vc-banner-amber vc-hidden" role="status" aria-live="polite">
       <div style="display: flex; align-items: center; gap: 8px;">
         <th:block th:replace="~{fragments/icons :: vc-icon('wifi-off', 'vc-icon-sm')}" />
         <span><strong>Connection interrupted.</strong> Changes cannot be saved until you are back online.</span>
@@ -155,12 +225,24 @@
       <button type="button" id="offlineRetryBtn" class="btn btn-secondary btn-sm">Check connection</button>
     </div>
 
+    <!-- Admin Read-Only "View As" Banner -->
+    <div th:if="${isReadOnlyView == true and selectedUser != null}" class="vc-banner vc-banner-amber vc-viewas-banner" role="status">
+      <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+        <th:block th:replace="~{fragments/icons :: vc-icon('info', 'vc-icon-sm')}" />
+        <span>
+          Viewing <strong th:text="${selectedUser.name()}">User</strong>
+          (<span th:text="${selectedUser.email()}">email</span>)'s wallet (read-only)
+        </span>
+      </div>
+      <a th:href="@{/}" class="btn btn-secondary btn-sm">Return to my wallet</a>
+    </div>
+
     <!-- Compact One-Line First-Run Onboarding Tip Strip -->
-    <aside id="onboardingTour" class="tour-card vc-glass-1 vc-hidden" aria-label="Quick start tour">
+    <aside th:if="${currentUser != null}" id="onboardingTour" class="tour-card vc-glass-1 vc-hidden" aria-label="Quick start tour">
       <div style="display: flex; align-items: center; gap: 10px; flex: 1; min-width: 240px; flex-wrap: wrap;">
         <span class="badge badge-amber" id="tourStepBadge">Step 1 of 3</span>
-        <strong id="tourTitle" style="font-size: 0.9rem; color: var(--ink);">Switch or inspect any wallet</strong>
-        <span id="tourBody" class="t-small t-muted">Use the wallet switcher or press Cmd/Ctrl+K anytime.</span>
+        <strong id="tourTitle" style="font-size: 0.9rem; color: var(--ink);">Your personal wallet overview</strong>
+        <span id="tourBody" class="t-small t-muted">Track real-time balances, interactive trend charts, and recent activity.</span>
       </div>
       <div style="display: flex; align-items: center; gap: 6px;">
         <button type="button" id="tourNextBtn" class="btn btn-secondary btn-sm" style="min-height: 34px;">Next tip</button>
@@ -175,31 +257,32 @@
     <div class="vc-footer-inner">
       <span>VaultCore &middot; Verified Double-Entry Ledger</span>
       <div style="display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap;">
-        <button type="button" id="footerShortcutsBtn" class="btn btn-ghost btn-sm" style="min-height: 28px;">
+        <button th:if="${currentUser != null}" type="button" id="footerShortcutsBtn" class="btn btn-ghost btn-sm" style="min-height: 28px;">
           Shortcuts <span class="vc-kbd">?</span>
         </button>
-        <form th:if="${securityEnabled}" th:action="@{/logout}" method="post" style="display: inline;">
+        <a th:if="${currentUser != null}" th:href="@{/account/password}" class="btn btn-ghost btn-sm" style="min-height: 28px;">Password</a>
+        <form th:if="${currentUser != null}" th:action="@{/logout}" method="post" style="display: inline;">
           <button type="submit" class="btn btn-ghost btn-sm" style="min-height: 28px;">Sign out</button>
         </form>
       </div>
     </div>
   </footer>
 
-  <!-- Mobile Bottom Tab Bar (<= 720px) -->
-  <nav class="mobile-bottom-nav" aria-label="Mobile navigation">
-    <a th:href="@{/(email=${selectedEmail})}" class="mobile-tab" th:classappend="${activeNav == 'dashboard'} ? ' active' : ''">
+  <!-- Mobile Bottom Tab Bar (<= 720px, authenticated users only) -->
+  <nav th:if="${currentUser != null}" class="mobile-bottom-nav" aria-label="Mobile navigation">
+    <a th:href="@{/(viewAs=${viewAsEmail != null and viewAsEmail != '' ? viewAsEmail : null})}" class="mobile-tab" th:classappend="${activeNav == 'dashboard'} ? ' active' : ''">
       <th:block th:replace="~{fragments/icons :: vc-icon('dashboard', 'vc-icon-sm')}" />
       <span>Home</span>
     </a>
-    <a th:href="@{/history(email=${selectedEmail})}" class="mobile-tab" th:classappend="${activeNav == 'history'} ? ' active' : ''">
+    <a th:href="@{/history(viewAs=${viewAsEmail != null and viewAsEmail != '' ? viewAsEmail : null})}" class="mobile-tab" th:classappend="${activeNav == 'history'} ? ' active' : ''">
       <th:block th:replace="~{fragments/icons :: vc-icon('history', 'vc-icon-sm')}" />
       <span>History</span>
     </a>
-    <a th:href="@{/transactions/new(email=${selectedEmail})}" class="mobile-tab" th:classappend="${activeNav == 'new-transaction'} ? ' active' : ''" style="color: var(--amber-text); font-weight: 700;">
+    <a th:href="@{/transactions/new}" class="mobile-tab" th:classappend="${activeNav == 'new-transaction'} ? ' active' : ''" style="color: var(--amber-text); font-weight: 700;">
       <th:block th:replace="~{fragments/icons :: vc-icon('plus', 'vc-icon-sm')}" />
       <span>New</span>
     </a>
-    <a th:if="${showAdminNav == null or showAdminNav}" th:href="@{/audit}" class="mobile-tab" th:classappend="${activeNav == 'audit'} ? ' active' : ''">
+    <a th:if="${showAdminNav == true}" th:href="@{/audit}" class="mobile-tab" th:classappend="${activeNav == 'audit'} ? ' active' : ''">
       <th:block th:replace="~{fragments/icons :: vc-icon('audit', 'vc-icon-sm')}" />
       <span>Audit</span>
     </a>
@@ -210,10 +293,13 @@
   </nav>
 
   <!-- Mobile More Sheet Modal -->
-  <div id="mobileMoreModal" class="vc-modal-backdrop vc-hidden" role="dialog" aria-modal="true" aria-labelledby="mobileMoreTitle">
+  <div th:if="${currentUser != null}" id="mobileMoreModal" class="vc-modal-backdrop vc-hidden" role="dialog" aria-modal="true" aria-labelledby="mobileMoreTitle">
     <div class="vc-modal vc-glass-3">
       <div class="vc-modal-head">
-        <h2 id="mobileMoreTitle">More Options</h2>
+        <div>
+          <h2 id="mobileMoreTitle" th:text="${currentUser.name()}">Account</h2>
+          <div class="t-xs t-muted" th:text="${currentUser.email()}">email</div>
+        </div>
         <button type="button" class="btn btn-ghost btn-icon" data-close-modal="mobileMoreModal" aria-label="Close">
           <th:block th:replace="~{fragments/icons :: vc-icon('close', 'vc-icon-sm')}" />
         </button>
@@ -221,11 +307,15 @@
       <div style="display: flex; flex-direction: column; gap: 8px;">
         <button type="button" class="btn btn-secondary" style="justify-content: flex-start;" id="mobileOpenCmdk">
           <th:block th:replace="~{fragments/icons :: vc-icon('search', 'vc-icon-sm')}" />
-          <span>Quick Jump / Switch Wallet</span>
+          <span>Quick Jump</span>
         </button>
-        <a th:if="${showAdminNav == null or showAdminNav}" th:href="@{/admin}" class="btn btn-secondary" style="justify-content: flex-start;">
+        <a th:if="${showAdminNav == true}" th:href="@{/admin}" class="btn btn-secondary" style="justify-content: flex-start;">
           <th:block th:replace="~{fragments/icons :: vc-icon('admin', 'vc-icon-sm')}" />
           <span>Admin Setup</span>
+        </a>
+        <a th:href="@{/account/password}" class="btn btn-secondary" style="justify-content: flex-start;">
+          <th:block th:replace="~{fragments/icons :: vc-icon('lock', 'vc-icon-sm')}" />
+          <span>Change Password</span>
         </a>
         <button type="button" class="btn btn-secondary" style="justify-content: flex-start;" id="mobileRestartTour">
           <th:block th:replace="~{fragments/icons :: vc-icon('info', 'vc-icon-sm')}" />
@@ -235,12 +325,35 @@
           <th:block th:replace="~{fragments/icons :: vc-icon('help', 'vc-icon-sm')}" />
           <span>Keyboard Shortcuts</span>
         </button>
+        <form th:action="@{/logout}" method="post" style="margin: 0;">
+          <button type="submit" class="btn btn-danger" style="width: 100%; justify-content: flex-start;">
+            <th:block th:replace="~{fragments/icons :: vc-icon('arrow-right', 'vc-icon-sm')}" />
+            <span>Sign Out</span>
+          </button>
+        </form>
+        <div style="margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--row-divider);">
+          <div class="t-xs t-muted" style="font-weight: 700; text-transform: uppercase; margin-bottom: 8px;">Color Palette</div>
+          <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px;">
+            <button type="button" class="btn btn-secondary btn-sm" style="justify-content: flex-start;" data-set-palette="aurora">
+              <span class="palette-swatch-dot palette-swatch-aurora"></span> Aurora
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" style="justify-content: flex-start;" data-set-palette="mint">
+              <span class="palette-swatch-dot palette-swatch-mint"></span> Mint
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" style="justify-content: flex-start;" data-set-palette="sunrise">
+              <span class="palette-swatch-dot palette-swatch-sunrise"></span> Sunrise
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" style="justify-content: flex-start;" data-set-palette="ocean">
+              <span class="palette-swatch-dot palette-swatch-ocean"></span> Ocean
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
 
   <!-- Command Palette Modal (Cmd/Ctrl+K) -->
-  <div id="cmdkModal" class="vc-modal-backdrop vc-hidden" role="dialog" aria-modal="true" aria-labelledby="cmdkTitle">
+  <div th:if="${currentUser != null}" id="cmdkModal" class="vc-modal-backdrop vc-hidden" role="dialog" aria-modal="true" aria-labelledby="cmdkTitle">
     <div class="vc-modal vc-modal-lg vc-glass-3">
       <div class="vc-modal-head" style="margin-bottom: var(--space-3);">
         <h2 id="cmdkTitle" style="font-size: 1.05rem;">Quick Jump</h2>
@@ -248,14 +361,14 @@
           <th:block th:replace="~{fragments/icons :: vc-icon('close', 'vc-icon-sm')}" />
         </button>
       </div>
-      <label for="cmdkInput" class="sr-only">Search pages, actions, or wallets</label>
-      <input id="cmdkInput" type="search" class="vc-input" placeholder="Type a destination, action, or user name..." autocomplete="off" />
+      <label for="cmdkInput" class="sr-only">Search pages or actions</label>
+      <input id="cmdkInput" type="search" class="vc-input" placeholder="Type a destination or action..." autocomplete="off" />
       <ul id="cmdkList" class="cmdk-list" role="listbox" aria-label="Quick actions"></ul>
     </div>
   </div>
 
   <!-- Keyboard Shortcuts Modal (?) -->
-  <div id="shortcutsModal" class="vc-modal-backdrop vc-hidden" role="dialog" aria-modal="true" aria-labelledby="shortcutsTitle">
+  <div th:if="${currentUser != null}" id="shortcutsModal" class="vc-modal-backdrop vc-hidden" role="dialog" aria-modal="true" aria-labelledby="shortcutsTitle">
     <div class="vc-modal vc-glass-3">
       <div class="vc-modal-head">
         <h2 id="shortcutsTitle">Keyboard Shortcuts</h2>

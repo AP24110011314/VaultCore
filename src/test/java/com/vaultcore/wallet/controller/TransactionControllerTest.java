@@ -4,8 +4,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.vaultcore.wallet.dto.request.TransactionRequestDto;
 import com.vaultcore.wallet.enums.AccountType;
+import com.vaultcore.wallet.enums.Role;
 import com.vaultcore.wallet.enums.TransactionType;
-import com.vaultcore.wallet.exception.GlobalExceptionHandler;
 import com.vaultcore.wallet.model.Account;
 import com.vaultcore.wallet.model.Asset;
 import com.vaultcore.wallet.model.User;
@@ -15,14 +15,20 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.notNullValue;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -31,45 +37,50 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class TransactionControllerTest extends AbstractIntegrationTest {
 
     @Autowired
-    private TransactionController transactionController;
+    private WebApplicationContext webApplicationContext;
 
     @Autowired
-    private GlobalExceptionHandler globalExceptionHandler;
+    private PasswordEncoder passwordEncoder;
 
     private MockMvc mockMvc;
     private final ObjectMapper objectMapper = new ObjectMapper().registerModule(new JavaTimeModule());
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.standaloneSetup(transactionController)
-                .setControllerAdvice(globalExceptionHandler)
+        mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext)
+                .apply(springSecurity())
                 .build();
     }
 
     private User createTestUser() {
         String email = "controller-" + UUID.randomUUID() + "@example.com";
-        User user = userRepository.save(new User(null, "Controller User", email));
+        User u = new User(null, "Controller User", email);
+        u.setRole(Role.USER);
+        u.setEnabled(true);
+        u.setPasswordHash(passwordEncoder.encode("StrongPass!2026"));
+        u = userRepository.save(u);
 
         Asset gold = assetRepository.findByCode("GOLD_COINS").orElseThrow();
-        accountRepository.save(new Account(null, user, gold, AccountType.USER, 0L));
-        return user;
+        accountRepository.save(new Account(null, u, gold, AccountType.USER, 0L));
+        return u;
     }
 
     @Test
     void createTransactionReturns201Then200OnReplay() throws Exception {
-        User user = createTestUser();
+        User testUser = createTestUser();
         String key = "key-" + UUID.randomUUID();
 
         TransactionRequestDto dto = new TransactionRequestDto(
                 TransactionType.TOPUP,
-                user.getEmail(),
+                testUser.getEmail(),
                 "GOLD_COINS",
                 100L,
                 key
         );
 
-        // First call: 201 Created
+        // First call by ADMIN: 201 Created
         mockMvc.perform(post("/api/v1/transactions")
+                        .with(httpBasic("admin@vaultcore.local", "VaultCoreAdmin!2026"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(dto)))
                 .andExpect(status().isCreated())
@@ -80,6 +91,7 @@ class TransactionControllerTest extends AbstractIntegrationTest {
 
         // Replay call: 200 OK
         mockMvc.perform(post("/api/v1/transactions")
+                        .with(httpBasic("admin@vaultcore.local", "VaultCoreAdmin!2026"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(dto)))
                 .andExpect(status().isOk())
@@ -90,26 +102,22 @@ class TransactionControllerTest extends AbstractIntegrationTest {
 
     @Test
     void validationErrorReturns400WithSpecificBody() throws Exception {
-        TransactionRequestDto badDto = new TransactionRequestDto(
-                TransactionType.TOPUP,
-                "invalid-email",
-                "",
-                -5L,
-                ""
-        );
+        String badJson = "{\"type\":\"TOPUP\",\"email\":\"invalid-email\",\"assetCode\":\"\",\"amount\":-5,\"idempotencyKey\":\"\"}";
 
         mockMvc.perform(post("/api/v1/transactions")
+                        .with(httpBasic("admin@vaultcore.local", "VaultCoreAdmin!2026"))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(badDto)))
+                        .content(badJson))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error", is("Validation Failed")))
-                .andExpect(jsonPath("$.message", containsString("Amount must be greater than 0")))
+                .andExpect(jsonPath("$.message", containsString("amount must be at least 1")))
                 .andExpect(jsonPath("$.timestamp").exists());
     }
 
     @Test
     void malformedJsonReturns400() throws Exception {
         mockMvc.perform(post("/api/v1/transactions")
+                        .with(httpBasic("admin@vaultcore.local", "VaultCoreAdmin!2026"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"type\":\"INVALID_TYPE\"}"))
                 .andExpect(status().isBadRequest())
@@ -119,16 +127,17 @@ class TransactionControllerTest extends AbstractIntegrationTest {
 
     @Test
     void insufficientFundsReturns400() throws Exception {
-        User user = createTestUser();
+        User testUser = createTestUser();
         TransactionRequestDto dto = new TransactionRequestDto(
                 TransactionType.SPEND,
-                user.getEmail(),
+                testUser.getEmail(),
                 "GOLD_COINS",
                 50L,
                 "spend-fail-" + UUID.randomUUID()
         );
 
         mockMvc.perform(post("/api/v1/transactions")
+                        .with(httpBasic(testUser.getEmail(), "StrongPass!2026"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(dto)))
                 .andExpect(status().isBadRequest())
@@ -147,6 +156,7 @@ class TransactionControllerTest extends AbstractIntegrationTest {
         );
 
         mockMvc.perform(post("/api/v1/transactions")
+                        .with(httpBasic("admin@vaultcore.local", "VaultCoreAdmin!2026"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(dto)))
                 .andExpect(status().isNotFound())
@@ -156,28 +166,28 @@ class TransactionControllerTest extends AbstractIntegrationTest {
 
     @Test
     void bothBalancePathsWork() throws Exception {
-        User user = createTestUser();
+        User testUser = createTestUser();
 
         mockMvc.perform(get("/api/v1/balance")
-                        .param("email", user.getEmail())
+                        .with(httpBasic(testUser.getEmail(), "StrongPass!2026"))
                         .param("assetCode", "GOLD_COINS"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.email", is(user.getEmail())))
+                .andExpect(jsonPath("$.email", is(testUser.getEmail())))
                 .andExpect(jsonPath("$.assetCode", is("GOLD_COINS")))
                 .andExpect(jsonPath("$.balance", is(0)));
 
         mockMvc.perform(get("/api/v1/wallet/balance")
-                        .param("email", user.getEmail())
+                        .with(httpBasic(testUser.getEmail(), "StrongPass!2026"))
                         .param("assetCode", "GOLD_COINS"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.email", is(user.getEmail())))
+                .andExpect(jsonPath("$.email", is(testUser.getEmail())))
                 .andExpect(jsonPath("$.balance", is(0)));
     }
 
     @Test
     void missingBalanceParamReturns400() throws Exception {
         mockMvc.perform(get("/api/v1/balance")
-                        .param("email", "any@example.com"))
+                        .with(httpBasic("aditisingh@gmail.com", "VaultCoreUser!2026")))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error", is("Invalid Data")))
                 .andExpect(jsonPath("$.message", is("Required parameter 'assetCode' is missing")));
@@ -185,17 +195,18 @@ class TransactionControllerTest extends AbstractIntegrationTest {
 
     @Test
     void getTransactionsHistoryReturnsList() throws Exception {
-        User user = createTestUser();
+        User testUser = createTestUser();
 
         mockMvc.perform(get("/api/v1/transactions")
-                        .param("email", user.getEmail()))
+                        .with(httpBasic(testUser.getEmail(), "StrongPass!2026")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(0)));
     }
 
     @Test
     void getAssetsReturnsAllConfiguredAssets() throws Exception {
-        mockMvc.perform(get("/api/v1/assets"))
+        mockMvc.perform(get("/api/v1/assets")
+                        .with(httpBasic("aditisingh@gmail.com", "VaultCoreUser!2026")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(greaterThanOrEqualTo(3))))
                 .andExpect(jsonPath("$[?(@.code == 'GOLD_COINS')].name", notNullValue()))
@@ -204,8 +215,9 @@ class TransactionControllerTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void getUsersReturnsSeedUsers() throws Exception {
-        mockMvc.perform(get("/api/v1/users"))
+    void getUsersReturnsSeedUsersForAdminOnly() throws Exception {
+        mockMvc.perform(get("/api/v1/users")
+                        .with(httpBasic("admin@vaultcore.local", "VaultCoreAdmin!2026")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(greaterThanOrEqualTo(2))))
                 .andExpect(jsonPath("$[?(@.email == 'aditisingh@gmail.com')].name", notNullValue()))
@@ -214,18 +226,19 @@ class TransactionControllerTest extends AbstractIntegrationTest {
 
     @Test
     void getBalancesReturnsAllBalancesForUser() throws Exception {
-        User user = createTestUser();
+        User testUser = createTestUser();
 
         mockMvc.perform(get("/api/v1/balances")
-                        .param("email", user.getEmail()))
+                        .with(httpBasic(testUser.getEmail(), "StrongPass!2026")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(greaterThanOrEqualTo(3))))
                 .andExpect(jsonPath("$[?(@.assetCode == 'GOLD_COINS')].balance", is(java.util.List.of(0))));
     }
 
     @Test
-    void getBalancesForUnknownUserReturns404() throws Exception {
+    void getBalancesForUnknownUserReturns404ForAdmin() throws Exception {
         mockMvc.perform(get("/api/v1/balances")
+                        .with(httpBasic("admin@vaultcore.local", "VaultCoreAdmin!2026"))
                         .param("email", "unknown-" + UUID.randomUUID() + "@example.com"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error", is("Not Found")))
@@ -234,17 +247,17 @@ class TransactionControllerTest extends AbstractIntegrationTest {
 
     @Test
     void getTransactionsHistoryPopulatesAmountAndAssetCodeAndReturnsPlainArray() throws Exception {
-        User user = createTestUser();
+        User testUser = createTestUser();
         transactionService.processTransaction(new TransactionRequestDto(
                 TransactionType.TOPUP,
-                user.getEmail(),
+                testUser.getEmail(),
                 "GOLD_COINS",
                 250L,
                 "history-key-" + UUID.randomUUID()
         ));
 
         mockMvc.perform(get("/api/v1/transactions")
-                        .param("email", user.getEmail()))
+                        .with(httpBasic(testUser.getEmail(), "StrongPass!2026")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isArray())
                 .andExpect(jsonPath("$", hasSize(1)))
@@ -256,11 +269,11 @@ class TransactionControllerTest extends AbstractIntegrationTest {
 
     @Test
     void getTransactionsWithPaginationReturnsPlainArray() throws Exception {
-        User user = createTestUser();
+        User testUser = createTestUser();
         for (int i = 0; i < 5; i++) {
             transactionService.processTransaction(new TransactionRequestDto(
                     TransactionType.TOPUP,
-                    user.getEmail(),
+                    testUser.getEmail(),
                     "GOLD_COINS",
                     (long) (10 + i),
                     "page-key-" + i + "-" + UUID.randomUUID()
@@ -268,7 +281,7 @@ class TransactionControllerTest extends AbstractIntegrationTest {
         }
 
         mockMvc.perform(get("/api/v1/transactions")
-                        .param("email", user.getEmail())
+                        .with(httpBasic(testUser.getEmail(), "StrongPass!2026"))
                         .param("page", "0")
                         .param("size", "2"))
                 .andExpect(status().isOk())
@@ -280,7 +293,8 @@ class TransactionControllerTest extends AbstractIntegrationTest {
 
     @Test
     void getAuditReconciliationReturnsBalancedSystem() throws Exception {
-        mockMvc.perform(get("/api/v1/audit/reconciliation"))
+        mockMvc.perform(get("/api/v1/audit/reconciliation")
+                        .with(httpBasic("admin@vaultcore.local", "VaultCoreAdmin!2026")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.systemTotalBalance", is(0)))
                 .andExpect(jsonPath("$.systemBalancesToZero", is(true)))
@@ -291,8 +305,8 @@ class TransactionControllerTest extends AbstractIntegrationTest {
 
     @Test
     void mixedCaseEmailWorksAcrossTransactionAndReadEndpoints() throws Exception {
-        User user = createTestUser();
-        String mixedEmail = user.getEmail().toUpperCase();
+        User testUser = createTestUser();
+        String mixedEmail = testUser.getEmail().toUpperCase();
 
         TransactionRequestDto dto = new TransactionRequestDto(
                 TransactionType.TOPUP,
@@ -303,22 +317,26 @@ class TransactionControllerTest extends AbstractIntegrationTest {
         );
 
         mockMvc.perform(post("/api/v1/transactions")
+                        .with(httpBasic("admin@vaultcore.local", "VaultCoreAdmin!2026"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(dto)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.balanceAfter", is(75)));
 
         mockMvc.perform(get("/api/v1/balance")
+                        .with(user(mixedEmail).roles("USER"))
                         .param("email", mixedEmail)
                         .param("assetCode", "GOLD_COINS"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.balance", is(75)));
 
         mockMvc.perform(get("/api/v1/balances")
+                        .with(user(mixedEmail).roles("USER"))
                         .param("email", mixedEmail))
                 .andExpect(status().isOk());
 
         mockMvc.perform(get("/api/v1/transactions")
+                        .with(user(mixedEmail).roles("USER"))
                         .param("email", mixedEmail))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(1)));
@@ -327,6 +345,7 @@ class TransactionControllerTest extends AbstractIntegrationTest {
     @Test
     void unsupportedMediaTypeAndMethodNotAllowedAndTypeMismatchUseSharedErrorShape() throws Exception {
         mockMvc.perform(post("/api/v1/transactions")
+                        .with(httpBasic("admin@vaultcore.local", "VaultCoreAdmin!2026"))
                         .contentType(MediaType.TEXT_PLAIN)
                         .content("{\"type\":\"TOPUP\"}"))
                 .andExpect(status().isUnsupportedMediaType())
@@ -334,14 +353,15 @@ class TransactionControllerTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.message", notNullValue()))
                 .andExpect(jsonPath("$.timestamp", notNullValue()));
 
-        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/v1/transactions"))
+        mockMvc.perform(delete("/api/v1/transactions")
+                        .with(httpBasic("admin@vaultcore.local", "VaultCoreAdmin!2026")))
                 .andExpect(status().isMethodNotAllowed())
                 .andExpect(jsonPath("$.error", is("Method Not Allowed")))
                 .andExpect(jsonPath("$.message", notNullValue()))
                 .andExpect(jsonPath("$.timestamp", notNullValue()));
 
         mockMvc.perform(get("/api/v1/transactions")
-                        .param("email", "aditisingh@gmail.com")
+                        .with(httpBasic("aditisingh@gmail.com", "VaultCoreUser!2026"))
                         .param("page", "not-a-number"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error", is("Invalid Data")))

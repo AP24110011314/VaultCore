@@ -194,20 +194,62 @@
     });
   }
 
-  /* ---------------- Cursor Specular Glass Glow (rAF throttled) ---------------- */
+  /* ---------------- Cursor Specular Glass Glow, Optical Micro-Tilt & Living Aura ---------------- */
   function initCursorGlow() {
     if (prefersReducedMotion() || isTouchDevice()) return;
-    var pending = null;
+    var aura = document.getElementById("vcCursorAura");
+    var targetX = window.innerWidth * 0.55;
+    var targetY = window.innerHeight * 0.30;
+    var curX = targetX;
+    var curY = targetY;
+    var auraLoopRunning = false;
+
+    function tickAura() {
+      if (!aura || document.hidden) {
+        auraLoopRunning = false;
+        return;
+      }
+      curX += (targetX - curX) * 0.08;
+      curY += (targetY - curY) * 0.08;
+      aura.style.setProperty("--aura-x", curX.toFixed(1) + "px");
+      aura.style.setProperty("--aura-y", curY.toFixed(1) + "px");
+      if (Math.abs(targetX - curX) > 0.4 || Math.abs(targetY - curY) > 0.4) {
+        window.requestAnimationFrame(tickAura);
+      } else {
+        auraLoopRunning = false;
+      }
+    }
+
+    var pendingCard = null;
     document.addEventListener("mousemove", function (e) {
+      targetX = e.clientX;
+      targetY = e.clientY;
+      if (aura && !auraLoopRunning) {
+        auraLoopRunning = true;
+        window.requestAnimationFrame(tickAura);
+      }
       var target = e.target.closest("[data-cursor-glow]");
-      if (!target) return;
-      if (pending) return;
-      pending = window.requestAnimationFrame(function () {
-        pending = null;
+      if (!target || pendingCard) return;
+      pendingCard = window.requestAnimationFrame(function () {
+        pendingCard = null;
         var rect = target.getBoundingClientRect();
-        target.style.setProperty("--mx", Math.round(e.clientX - rect.left) + "px");
-        target.style.setProperty("--my", Math.round(e.clientY - rect.top) + "px");
+        var px = e.clientX - rect.left;
+        var py = e.clientY - rect.top;
+        target.style.setProperty("--mx", Math.round(px) + "px");
+        target.style.setProperty("--my", Math.round(py) + "px");
+        var rx = ((0.5 - py / Math.max(1, rect.height)) * 2.4).toFixed(2);
+        var ry = ((px / Math.max(1, rect.width) - 0.5) * 2.4).toFixed(2);
+        target.style.setProperty("--rx", rx + "deg");
+        target.style.setProperty("--ry", ry + "deg");
       });
+    }, { passive: true });
+
+    document.addEventListener("mouseout", function (e) {
+      var target = e.target.closest("[data-cursor-glow]");
+      if (target && !target.contains(e.relatedTarget)) {
+        target.style.setProperty("--rx", "0deg");
+        target.style.setProperty("--ry", "0deg");
+      }
     }, { passive: true });
   }
 
@@ -288,41 +330,26 @@
     });
   }
 
-  /* ---------------- Global User Switcher & Persistence ---------------- */
-  function navigateWithUser(email) {
-    try { localStorage.setItem("vc_selected_email", email); } catch (e) {}
+  /* ---------------- Admin View-As Switcher & Session Account Menu ---------------- */
+  function navigateWithViewAs(email) {
     var url = new URL(window.location.href);
-    url.searchParams.set("email", email);
+    url.searchParams.delete("email");
     url.searchParams.delete("page");
+    var ownEmail = document.body.getAttribute("data-own-email") || "";
+    if (!email || (ownEmail && email.toLowerCase() === ownEmail.toLowerCase())) {
+      url.searchParams.delete("viewAs");
+    } else {
+      url.searchParams.set("viewAs", email);
+    }
     window.location.href = url.toString();
   }
 
   function initUserSwitcher() {
     var selector = document.getElementById("userSelector");
     if (!selector) return;
-    var urlParams = new URLSearchParams(window.location.search);
-    var emailFromUrl = urlParams.get("email");
-    if (emailFromUrl) {
-      try { localStorage.setItem("vc_selected_email", emailFromUrl); } catch (e) {}
-    } else {
-      var savedEmail = null;
-      try { savedEmail = localStorage.getItem("vc_selected_email"); } catch (e) {}
-      if (savedEmail && savedEmail !== selector.value) {
-        var matched = Array.prototype.find.call(selector.options, function (opt) {
-          return opt.value === savedEmail;
-        });
-        if (matched) {
-          selector.value = savedEmail;
-          if (window.location.pathname === "/" || window.location.pathname === "/transactions/new") {
-            navigateWithUser(savedEmail);
-            return;
-          }
-        }
-      }
-    }
 
     selector.addEventListener("change", function () {
-      navigateWithUser(selector.value);
+      navigateWithViewAs(selector.value);
     });
 
     var trigger = document.getElementById("userSwitcherBtn");
@@ -370,7 +397,7 @@
         var btn = e.target.closest("[data-user-email]");
         if (!btn) return;
         toggleMenu(false);
-        navigateWithUser(btn.getAttribute("data-user-email"));
+        navigateWithViewAs(btn.getAttribute("data-user-email"));
       });
     }
 
@@ -378,6 +405,106 @@
       if (!menu.classList.contains("vc-hidden") && !e.target.closest(".vc-combobox")) {
         toggleMenu(false);
       }
+    });
+  }
+
+  function initAccountMenu() {
+    var btn = document.getElementById("accountMenuBtn");
+    var pop = document.getElementById("accountMenuPopover");
+    if (!btn || !pop) return;
+
+    function setOpen(open) {
+      pop.classList.toggle("vc-hidden", !open);
+      btn.setAttribute("aria-expanded", String(open));
+    }
+
+    btn.addEventListener("click", function (e) {
+      e.stopPropagation();
+      setOpen(pop.classList.contains("vc-hidden"));
+    });
+
+    document.addEventListener("click", function (e) {
+      if (!pop.classList.contains("vc-hidden") && !pop.contains(e.target) && e.target !== btn) {
+        setOpen(false);
+      }
+    });
+
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && !pop.classList.contains("vc-hidden")) {
+        setOpen(false);
+        btn.focus();
+      }
+    });
+  }
+
+  /* ---------------- Light Palette Switcher (Aurora / Mint / Sunrise / Ocean) ---------------- */
+  var PALETTE_LABELS = {
+    aurora: "Aurora",
+    mint: "Mint",
+    sunrise: "Sunrise",
+    ocean: "Ocean"
+  };
+
+  function applyPalette(name, persistAndNotify) {
+    var p = PALETTE_LABELS[name] ? name : "aurora";
+    document.documentElement.setAttribute("data-palette", p);
+    if (persistAndNotify) {
+      try { localStorage.setItem("vc_ui_palette", p); } catch (e) {}
+      showToast("Switched palette to " + PALETTE_LABELS[p], "info");
+    }
+    var activeLabel = document.getElementById("paletteActiveLabel");
+    var activeSwatch = document.getElementById("paletteActiveSwatch");
+    if (activeLabel) activeLabel.textContent = PALETTE_LABELS[p];
+    if (activeSwatch) {
+      activeSwatch.className = "palette-swatch-dot palette-swatch-" + p;
+    }
+    document.querySelectorAll("[data-set-palette]").forEach(function (btn) {
+      var match = btn.getAttribute("data-set-palette") === p;
+      btn.classList.toggle("is-active", match);
+      if (btn.hasAttribute("aria-checked")) btn.setAttribute("aria-checked", String(match));
+      var chk = btn.querySelector("[data-palette-check]");
+      if (chk) chk.textContent = match ? "Active" : "";
+    });
+  }
+
+  function initPaletteSwitcher() {
+    var current = document.documentElement.getAttribute("data-palette") || "aurora";
+    applyPalette(current, false);
+
+    var trigger = document.getElementById("paletteSwitcherBtn");
+    var menu = document.getElementById("paletteSwitcherMenu");
+
+    function setOpen(open) {
+      if (!menu || !trigger) return;
+      menu.classList.toggle("vc-hidden", !open);
+      trigger.setAttribute("aria-expanded", String(open));
+    }
+
+    if (trigger && menu) {
+      trigger.addEventListener("click", function (e) {
+        e.stopPropagation();
+        setOpen(menu.classList.contains("vc-hidden"));
+      });
+      document.addEventListener("click", function (e) {
+        if (!menu.classList.contains("vc-hidden") && !menu.contains(e.target) && !trigger.contains(e.target)) {
+          setOpen(false);
+        }
+      });
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape" && !menu.classList.contains("vc-hidden")) {
+          setOpen(false);
+          trigger.focus();
+        }
+      });
+    }
+
+    document.addEventListener("click", function (e) {
+      var btn = e.target.closest("[data-set-palette]");
+      if (!btn) return;
+      var targetPalette = btn.getAttribute("data-set-palette");
+      applyPalette(targetPalette, true);
+      setOpen(false);
+      closeModal("mobileMoreModal");
     });
   }
 
@@ -438,19 +565,22 @@
   function initOnboardingTour() {
     var tour = document.getElementById("onboardingTour");
     if (!tour) return;
-    var TOUR_KEY = "vc_tour_dismissed_v2";
+    var TOUR_KEY = "vc_tour_dismissed_v3";
+    var isAdmin = document.body.getAttribute("data-is-admin") === "true";
     var steps = [
       {
-        title: "Switch or inspect any wallet",
-        body: "Use the wallet switcher in the top-right bar (or press Cmd/Ctrl+K) to inspect balances, charts, and activity."
+        title: "Your personal wallet overview",
+        body: "Track real-time balances, interactive trend charts, and recent activity across your assets."
       },
       {
         title: "Move credits with live previews",
-        body: "Open New Transaction to top up, spend, or transfer between users with live before-and-after balance calculations."
+        body: "Open New Transaction to spend or transfer credits with live before-and-after balance calculations."
       },
       {
-        title: "Audit every ledger entry",
-        body: "Click any transaction for its balanced debit and credit legs, or visit Audit anytime to verify zero net drift."
+        title: isAdmin ? "Audit & administer VaultCore" : "Verify every ledger entry",
+        body: isAdmin
+          ? "Visit Audit for zero-sum reconciliation or Admin Setup to manage users, assets, and passwords."
+          : "Click any transaction to inspect its balanced double-entry debit and credit legs."
       }
     ];
     var stepIdx = 0;
@@ -508,31 +638,44 @@
 
   /* ---------------- Command Palette & Global Keyboard Shortcuts ---------------- */
   function initCommandPaletteAndShortcuts() {
+    if (document.body.getAttribute("data-is-authenticated") !== "true") return;
     var cmdkTrigger = document.getElementById("cmdkTrigger");
     var cmdkInput = document.getElementById("cmdkInput");
     var cmdkList = document.getElementById("cmdkList");
-    var selectedEmail = document.body.getAttribute("data-selected-email") || "";
-    var emailQuery = selectedEmail ? "?email=" + encodeURIComponent(selectedEmail) : "";
+    var isAdmin = document.body.getAttribute("data-is-admin") === "true";
+    var viewAs = document.body.getAttribute("data-view-as") || "";
+    var viewAsQuery = viewAs ? "?viewAs=" + encodeURIComponent(viewAs) : "";
 
     function buildCommands() {
       var items = [
-        { label: "Dashboard", hint: "Overview & insights", kbd: "g d", url: "/" + emailQuery },
-        { label: "New Transaction — Add credits", hint: "Top up a wallet", kbd: "n", url: "/transactions/new" + (emailQuery ? emailQuery + "&type=TOPUP" : "?type=TOPUP") },
-        { label: "New Transaction — Transfer", hint: "Send credits to another user", kbd: "", url: "/transactions/new" + (emailQuery ? emailQuery + "&type=TRANSFER" : "?type=TRANSFER") },
-        { label: "New Transaction — Use credits", hint: "Debit credits from wallet", kbd: "", url: "/transactions/new" + (emailQuery ? emailQuery + "&type=SPEND" : "?type=SPEND") },
-        { label: "Transaction History", hint: "Filter & export records", kbd: "g h", url: "/history" + emailQuery },
-        { label: "Ledger Audit", hint: "Double-entry reconciliation check", kbd: "g a", url: "/audit" },
-        { label: "Admin Setup", hint: "Create users, assets & wallets", kbd: "", url: "/admin" },
-        { label: "Keyboard Shortcuts", hint: "View hotkeys", kbd: "?", action: function () { openModal("shortcutsModal"); } }
+        { label: "Dashboard", hint: "Overview & insights", kbd: "g d", url: "/" + viewAsQuery },
+        { label: "New Transaction — Transfer", hint: "Send credits to another member", kbd: "n", url: "/transactions/new?type=TRANSFER" },
+        { label: "New Transaction — Use credits", hint: "Debit credits from your wallet", kbd: "", url: "/transactions/new?type=SPEND" },
+        { label: "Transaction History", hint: "Filter & export records", kbd: "g h", url: "/history" + viewAsQuery },
+        { label: "Change Password", hint: "Update your sign-in credentials", kbd: "", url: "/account/password" }
       ];
+      if (isAdmin) {
+        items.push(
+          { label: "New Transaction — Add credits", hint: "Admin top up", kbd: "", url: "/transactions/new?type=TOPUP" },
+          { label: "Audit", hint: "Double-entry reconciliation check", kbd: "g a", url: "/audit" },
+          { label: "Admin Setup", hint: "Manage users, passwords, assets & wallets", kbd: "", url: "/admin" }
+        );
+      }
+      items.push(
+        { label: "Switch palette: Aurora", hint: "Violet, coral & aqua glass", kbd: "", action: function () { applyPalette("aurora", true); } },
+        { label: "Switch palette: Mint", hint: "Emerald, teal & gold glass", kbd: "", action: function () { applyPalette("mint", true); } },
+        { label: "Switch palette: Sunrise", hint: "Apricot, coral & rose glass", kbd: "", action: function () { applyPalette("sunrise", true); } },
+        { label: "Switch palette: Ocean", hint: "Azure, cyan & coral glass", kbd: "", action: function () { applyPalette("ocean", true); } },
+        { label: "Keyboard Shortcuts", hint: "View hotkeys", kbd: "?", action: function () { openModal("shortcutsModal"); } }
+      );
       var sel = document.getElementById("userSelector");
-      if (sel) {
+      if (isAdmin && sel) {
         Array.prototype.forEach.call(sel.options, function (opt) {
           items.push({
-            label: "Switch wallet: " + opt.text,
-            hint: opt.value,
+            label: "View wallet: " + opt.text,
+            hint: "Read-only inspection",
             kbd: "",
-            action: function () { navigateWithUser(opt.value); }
+            action: function () { navigateWithViewAs(opt.value); }
           });
         });
       }
@@ -627,7 +770,7 @@
         return;
       }
       if (e.key.toLowerCase() === "n") {
-        window.location.href = "/transactions/new" + emailQuery;
+        window.location.href = "/transactions/new";
         return;
       }
       if (e.key.toLowerCase() === "g") {
@@ -637,9 +780,9 @@
       if (now - lastGTime < 850) {
         lastGTime = 0;
         var k = e.key.toLowerCase();
-        if (k === "d") window.location.href = "/" + emailQuery;
-        else if (k === "h") window.location.href = "/history" + emailQuery;
-        else if (k === "a") window.location.href = "/audit";
+        if (k === "d") window.location.href = "/" + viewAsQuery;
+        else if (k === "h") window.location.href = "/history" + viewAsQuery;
+        else if (k === "a" && isAdmin) window.location.href = "/audit";
       }
     });
   }
@@ -763,8 +906,13 @@
     var wizardCard = document.getElementById("txWizardCard");
     var outcomeBox = document.getElementById("txOutcomeContainer");
     var userEmailSelect = document.getElementById("userEmail");
+    var adminTargetWrap = document.getElementById("adminTargetSelectWrap");
+    var isAdmin = document.body.getAttribute("data-is-admin") === "true";
+    var ownEmail = document.body.getAttribute("data-own-email") || (userEmailSelect ? userEmailSelect.value : "");
     var receiverFieldGroup = document.getElementById("receiverFieldGroup");
-    var receiverSelect = document.getElementById("receiverEmail");
+    var receiverInput = document.getElementById("receiverEmail");
+    var verifyReceiverBtn = document.getElementById("verifyReceiverBtn");
+    var receiverVerifiedStatus = document.getElementById("receiverVerifiedStatus");
     var assetSelect = document.getElementById("assetCode");
     var assetButtons = document.querySelectorAll("[data-asset-code]");
     var amountInput = document.getElementById("amount");
@@ -777,6 +925,8 @@
 
     var currentStep = 1;
     var balanceByAsset = {};
+    var lastLookupEmail = "";
+    var lookupDebounceTimer = null;
     assetButtons.forEach(function (btn) {
       balanceByAsset[btn.getAttribute("data-asset-code")] = Number(btn.getAttribute("data-asset-balance") || 0);
     });
@@ -810,8 +960,13 @@
     }
 
     function refreshLiveBalancesForUser(email) {
-      if (!email) return;
-      fetch("/api/v1/balances?email=" + encodeURIComponent(email))
+      var target = email || ownEmail;
+      if (!target) return;
+      var url = "/api/v1/balances";
+      if (isAdmin && ownEmail && target.toLowerCase() !== ownEmail.toLowerCase()) {
+        url += "?email=" + encodeURIComponent(target);
+      }
+      fetch(url)
         .then(function (r) { return r.ok ? r.json() : []; })
         .then(function (list) {
           if (!Array.isArray(list)) return;
@@ -825,17 +980,77 @@
         .catch(function () {});
     }
 
-    function syncReceiverOptions() {
-      if (!receiverSelect || !userEmailSelect) return;
-      var sender = userEmailSelect.value;
-      Array.prototype.forEach.call(receiverSelect.options, function (opt) {
-        if (!opt.value) return;
-        opt.disabled = opt.value === sender;
-      });
-      if (receiverSelect.value === sender) receiverSelect.value = "";
+    function clearReceiverStatus() {
+      lastLookupEmail = "";
+      if (receiverVerifiedStatus) {
+        receiverVerifiedStatus.textContent = "";
+        receiverVerifiedStatus.className = "vc-hidden";
+      }
+    }
+
+    function verifyReceiverEmail(explicit) {
+      if (!receiverInput || !receiverVerifiedStatus) return;
+      var email = receiverInput.value.trim();
+      if (!email || email.indexOf("@") === -1) {
+        if (explicit) {
+          setFieldError(receiverInput, "receiverEmailError", "Enter a valid recipient email address.");
+        }
+        clearReceiverStatus();
+        return;
+      }
+      if (ownEmail && email.toLowerCase() === ownEmail.toLowerCase()) {
+        setFieldError(receiverInput, "receiverEmailError", "Recipient must differ from your own account.");
+        clearReceiverStatus();
+        return;
+      }
+      setFieldError(receiverInput, "receiverEmailError", "");
+      if (!explicit && email.toLowerCase() === lastLookupEmail.toLowerCase()) return;
+      lastLookupEmail = email;
+
+      fetch("/api/v1/users/lookup?email=" + encodeURIComponent(email))
+        .then(function (r) {
+          return r.json().catch(function () { return {}; }).then(function (d) {
+            return { status: r.status, ok: r.ok, data: d };
+          });
+        })
+        .then(function (res) {
+          if (res.ok && res.data && res.data.displayName) {
+            receiverVerifiedStatus.className = "vc-verified-pill";
+            receiverVerifiedStatus.textContent = "Verified recipient: " + res.data.displayName;
+          } else if (res.status === 429) {
+            receiverVerifiedStatus.className = "form-hint";
+            receiverVerifiedStatus.style.color = "var(--amber-text)";
+            receiverVerifiedStatus.textContent = "Too many lookup checks — wait a moment and try again.";
+          } else {
+            receiverVerifiedStatus.className = "form-hint";
+            receiverVerifiedStatus.style.color = "var(--danger)";
+            receiverVerifiedStatus.textContent = "No active wallet found for that email.";
+          }
+        })
+        .catch(function () {
+          clearReceiverStatus();
+        });
+    }
+
+    function syncWalletOwnerMode() {
+      if (!userEmailSelect || userEmailSelect.tagName !== "SELECT") return;
+      var type = selectedType();
+      var forceOwn = type === "SPEND" || type === "TRANSFER";
+      if (forceOwn && ownEmail) {
+        var changed = userEmailSelect.value.toLowerCase() !== ownEmail.toLowerCase();
+        userEmailSelect.value = ownEmail;
+        userEmailSelect.disabled = true;
+        if (changed) refreshLiveBalancesForUser(ownEmail);
+      } else {
+        userEmailSelect.disabled = false;
+      }
+      if (adminTargetWrap) {
+        adminTargetWrap.style.opacity = forceOwn ? "0.78" : "1";
+      }
     }
 
     function updatePreview() {
+      syncWalletOwnerMode();
       var type = selectedType();
       var isTransfer = type === "TRANSFER";
       var isDebit = type === "SPEND" || isTransfer;
@@ -887,10 +1102,10 @@
         var after = isDebit ? (avail - amt) : (avail + amt);
         document.getElementById("reviewActionLabel").textContent = friendlyTypeLabel(type);
         document.getElementById("reviewPrimaryWalletLabel").textContent = isTransfer ? "From wallet" : "Wallet";
-        document.getElementById("reviewSenderEmail").textContent = userEmailSelect.value;
+        document.getElementById("reviewSenderEmail").textContent = (userEmailSelect ? userEmailSelect.value : ownEmail);
         var revRecRow = document.getElementById("reviewReceiverRow");
         if (revRecRow) revRecRow.classList.toggle("vc-hidden", !isTransfer);
-        if (isTransfer) document.getElementById("reviewReceiverEmail").textContent = receiverSelect.value;
+        if (isTransfer && receiverInput) document.getElementById("reviewReceiverEmail").textContent = receiverInput.value.trim();
         document.getElementById("reviewAmountAsset").textContent = formatNumber(amt) + " " + friendlyAssetLabel(assetSelect.value);
         document.getElementById("reviewBalanceAfter").textContent = formatNumber(after);
       }
@@ -899,24 +1114,24 @@
     function validateStep2() {
       var ok = true;
       var type = selectedType();
-      var sender = userEmailSelect ? userEmailSelect.value : "";
-      var receiver = receiverSelect ? receiverSelect.value : "";
+      var sender = userEmailSelect ? userEmailSelect.value : ownEmail;
+      var receiver = receiverInput ? receiverInput.value.trim() : "";
       var amt = Number(amountInput ? amountInput.value : 0);
 
       setFieldError(userEmailSelect, "userEmailError", "");
-      setFieldError(receiverSelect, "receiverEmailError", "");
+      setFieldError(receiverInput, "receiverEmailError", "");
       setFieldError(amountInput, "amountError", "");
 
       if (!sender) {
-        setFieldError(userEmailSelect, "userEmailError", "Please select a wallet.");
+        setFieldError(userEmailSelect, "userEmailError", "Wallet owner is required.");
         ok = false;
       }
       if (type === "TRANSFER") {
-        if (!receiver) {
-          setFieldError(receiverSelect, "receiverEmailError", "Please choose a recipient wallet.");
+        if (!receiver || receiver.indexOf("@") === -1) {
+          setFieldError(receiverInput, "receiverEmailError", "Enter a valid recipient email address.");
           ok = false;
-        } else if (receiver === sender) {
-          setFieldError(receiverSelect, "receiverEmailError", "Recipient must differ from sender.");
+        } else if (receiver.toLowerCase() === sender.toLowerCase()) {
+          setFieldError(receiverInput, "receiverEmailError", "Recipient must differ from sender.");
           ok = false;
         }
       }
@@ -938,7 +1153,7 @@
 
       var actionsHtml = '<button type="button" id="outcomeAnotherBtn" class="btn btn-primary">New transaction</button>';
       if (meta && meta.txId) {
-        actionsHtml += '<a href="/transactions/' + encodeURIComponent(meta.txId) + '?email=' + encodeURIComponent(meta.email || "") + '" class="btn btn-secondary">Inspect ledger entry</a>';
+        actionsHtml += '<a href="/transactions/' + encodeURIComponent(meta.txId) + '" class="btn btn-secondary">Inspect ledger entry</a>';
       }
       if (meta && typeof meta.useMaxBalance === "number" && meta.useMaxBalance > 0) {
         actionsHtml = '<button type="button" id="useMaxRecoveryBtn" class="btn btn-primary" data-recover-max="' + meta.useMaxBalance + '">Use ' + formatNumber(meta.useMaxBalance) + ' instead</button>' + actionsHtml;
@@ -991,21 +1206,26 @@
       var type = selectedType();
       var isTransfer = type === "TRANSFER";
       var endpoint = isTransfer ? "/api/v1/transfers" : "/api/v1/transactions";
-      var payload = isTransfer
-        ? {
-            senderEmail: userEmailSelect.value,
-            receiverEmail: receiverSelect.value,
-            assetCode: assetSelect.value,
-            amount: Number(amountInput.value),
-            idempotencyKey: keyInput.value.trim()
-          }
-        : {
-            type: type,
-            email: userEmailSelect.value,
-            assetCode: assetSelect.value,
-            amount: Number(amountInput.value),
-            idempotencyKey: keyInput.value.trim()
-          };
+      var targetEmail = userEmailSelect ? userEmailSelect.value : ownEmail;
+      var payload;
+      if (isTransfer) {
+        payload = {
+          receiverEmail: receiverInput ? receiverInput.value.trim() : "",
+          assetCode: assetSelect.value,
+          amount: Number(amountInput.value),
+          idempotencyKey: keyInput.value.trim()
+        };
+      } else {
+        payload = {
+          type: type,
+          assetCode: assetSelect.value,
+          amount: Number(amountInput.value),
+          idempotencyKey: keyInput.value.trim()
+        };
+        if (isAdmin && (type === "TOPUP" || type === "BONUS") && targetEmail) {
+          payload.email = targetEmail;
+        }
+      }
 
       if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "Submitting..."; }
       var headers = Object.assign({ "Content-Type": "application/json" }, csrfHeaders());
@@ -1063,7 +1283,7 @@
     }
 
     ensureIdempotencyKey();
-    syncReceiverOptions();
+    syncWalletOwnerMode();
     updatePreview();
 
     form.querySelectorAll('input[name="txType"]').forEach(function (radio) {
@@ -1081,11 +1301,21 @@
         updatePreview();
       });
     });
-    if (userEmailSelect) {
+    if (userEmailSelect && userEmailSelect.tagName === "SELECT") {
       userEmailSelect.addEventListener("change", function () {
-        syncReceiverOptions();
         refreshLiveBalancesForUser(userEmailSelect.value);
       });
+    }
+    if (receiverInput) {
+      receiverInput.addEventListener("input", function () {
+        clearReceiverStatus();
+        setFieldError(receiverInput, "receiverEmailError", "");
+        if (lookupDebounceTimer) window.clearTimeout(lookupDebounceTimer);
+        lookupDebounceTimer = window.setTimeout(function () { verifyReceiverEmail(false); }, 400);
+      });
+    }
+    if (verifyReceiverBtn) {
+      verifyReceiverBtn.addEventListener("click", function () { verifyReceiverEmail(true); });
     }
     if (amountInput) amountInput.addEventListener("input", updatePreview);
 
@@ -1137,7 +1367,7 @@
       var needsConfirm = type === "TRANSFER" || (type === "SPEND" && avail > 0 && amt > avail * 0.5);
       if (needsConfirm) {
         var msg = type === "TRANSFER"
-          ? "Send " + formatNumber(amt) + " " + friendlyAssetLabel(assetSelect.value) + " from " + userEmailSelect.value + " to " + receiverSelect.value + "?"
+          ? "Send " + formatNumber(amt) + " " + friendlyAssetLabel(assetSelect.value) + " from " + (userEmailSelect ? userEmailSelect.value : ownEmail) + " to " + (receiverInput ? receiverInput.value.trim() : "") + "?"
           : "Use " + formatNumber(amt) + " " + friendlyAssetLabel(assetSelect.value) + " (over half of your " + formatNumber(avail) + " balance)?";
         var bodyEl = document.getElementById("confirmTxBody");
         if (bodyEl) bodyEl.textContent = msg;
@@ -1274,7 +1504,7 @@
     });
   }
 
-  /* ---------------- Admin Setup Forms ---------------- */
+  /* ---------------- Admin Setup & User Security Management ---------------- */
   function initAdminForms() {
     var forms = [
       { id: "adminUserForm", url: "/api/v1/admin/users", out: "adminUserResult" },
@@ -1317,6 +1547,88 @@
           });
       });
     });
+
+    var pwdModal = document.getElementById("adminSetPasswordModal");
+    var pwdForm = document.getElementById("adminSetPasswordForm");
+    if (pwdModal && pwdForm) {
+      var userIdInput = document.getElementById("adminSetPasswordUserId");
+      var userLabelEl = document.getElementById("adminSetPasswordUserLabel");
+      var pwdInput = document.getElementById("adminNewPasswordInput");
+      var errEl = document.getElementById("adminSetPasswordError");
+
+      document.querySelectorAll("[data-open-set-password]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          if (userIdInput) userIdInput.value = btn.getAttribute("data-open-set-password") || "";
+          if (userLabelEl) {
+            userLabelEl.textContent =
+              (btn.getAttribute("data-target-user-name") || "User") +
+              " (" + (btn.getAttribute("data-target-user-email") || "") + ")";
+          }
+          if (pwdInput) pwdInput.value = "";
+          if (errEl) { errEl.textContent = ""; errEl.classList.remove("is-visible"); }
+          openModal("adminSetPasswordModal");
+        });
+      });
+
+      pwdForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var uid = userIdInput ? userIdInput.value : "";
+        var pwd = pwdInput ? pwdInput.value : "";
+        var submitBtn = document.getElementById("adminSetPasswordSubmitBtn");
+        if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "Saving..."; }
+        if (errEl) { errEl.textContent = ""; errEl.classList.remove("is-visible"); }
+
+        fetch("/api/v1/admin/users/" + encodeURIComponent(uid) + "/password", {
+          method: "POST",
+          headers: Object.assign({ "Content-Type": "application/json" }, csrfHeaders()),
+          body: JSON.stringify({ password: pwd })
+        })
+          .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
+          .then(function (res) {
+            if (res.ok) {
+              closeModal("adminSetPasswordModal");
+              showToast("User password updated", "success");
+              window.setTimeout(function () { window.location.reload(); }, 700);
+            } else if (errEl) {
+              errEl.textContent = (res.data && res.data.message) ? res.data.message : "Password does not meet security policy.";
+              errEl.classList.add("is-visible");
+            }
+          })
+          .catch(function () {
+            if (errEl) { errEl.textContent = "Network error saving password."; errEl.classList.add("is-visible"); }
+          })
+          .finally(function () {
+            if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = "Save password"; }
+          });
+      });
+    }
+
+    document.querySelectorAll("[data-toggle-user-enabled]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var uid = btn.getAttribute("data-toggle-user-enabled");
+        var nextEnabled = btn.getAttribute("data-next-enabled") === "true";
+        btn.disabled = true;
+        fetch("/api/v1/admin/users/" + encodeURIComponent(uid) + "/enabled", {
+          method: "POST",
+          headers: Object.assign({ "Content-Type": "application/json" }, csrfHeaders()),
+          body: JSON.stringify({ enabled: nextEnabled })
+        })
+          .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
+          .then(function (res) {
+            if (res.ok) {
+              showToast(nextEnabled ? "Account enabled" : "Account disabled", "success");
+              window.setTimeout(function () { window.location.reload(); }, 600);
+            } else {
+              btn.disabled = false;
+              showToast((res.data && res.data.message) ? res.data.message : "Could not update user status", "danger");
+            }
+          })
+          .catch(function () {
+            btn.disabled = false;
+            showToast("Network error updating user", "danger");
+          });
+      });
+    });
   }
 
   /* Expose lightweight helper API for page scripts initialized in DOMContentLoaded */
@@ -1342,6 +1654,8 @@
     initCountUp();
     initCopyButtons();
     initUserSwitcher();
+    initAccountMenu();
+    initPaletteSwitcher();
     initGlossary();
     initOfflineBanner();
     initOnboardingTour();

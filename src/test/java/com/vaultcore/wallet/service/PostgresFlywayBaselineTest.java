@@ -36,7 +36,7 @@ class PostgresFlywayBaselineTest {
                 """);
             }
 
-            // 2. Run Flyway with baselineOnMigrate=true (baselineVersion=1) -> applies V2 cleanly
+            // 2. Run Flyway with baselineOnMigrate=true (baselineVersion=1) -> applies V2 + V3 cleanly
             Flyway flyway = Flyway.configure()
                     .dataSource(pg.getJdbcUrl(), pg.getUsername(), pg.getPassword())
                     .locations("classpath:db/migration")
@@ -45,8 +45,8 @@ class PostgresFlywayBaselineTest {
                     .load();
 
             var result = flyway.migrate();
-            assertThat(result.migrationsExecuted).isEqualTo(1);
-            assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("2");
+            assertThat(result.migrationsExecuted).isEqualTo(2);
+            assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("3");
         }
     }
 }

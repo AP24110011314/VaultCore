@@ -1,5 +1,5 @@
 /* ==========================================================================
-   VaultCore Vivid Light-Glass Palettes (Config-Driven via data-palette)
+   VaultCore Vivid Light-Glass Palettes (Config-Driven + User Switchable)
    Palettes: aurora (default), mint, sunrise, ocean.
    All text pairs verified >= 4.5:1 and UI graphics >= 3.0:1 on worst-case glass.
    ========================================================================== */
@@ -132,3 +132,9 @@
   --info: #1D4ED8;
   --info-bg: #D6E2FB;
 }
+
+/* Preview swatches for the Palette Switcher menu (kept inside palettes.css) */
+.palette-swatch-aurora { background: linear-gradient(135deg, #4C32C9 0%, #8B5CF6 55%, #F5A524 100%); }
+.palette-swatch-mint { background: linear-gradient(135deg, #0F766E 0%, #34D399 55%, #F5B93B 100%); }
+.palette-swatch-sunrise { background: linear-gradient(135deg, #7C2D12 0%, #F97362 55%, #F5B042 100%); }
+.palette-swatch-ocean { background: linear-gradient(135deg, #0B5FA5 0%, #22D3EE 55%, #F97362 100%); }

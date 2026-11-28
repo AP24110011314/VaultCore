@@ -1,197 +1,218 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{layout :: layout(~{::title}, ~{::section})}">
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: layout(~{::title}, ~{::section})}">
+
 <head>
   <title>Transaction Detail - VaultCore</title>
 </head>
+
 <body>
-<section th:if="${detail != null}"
-         th:with="isReversible=${detail.status().name() == 'SUCCESS' and detail.reversedByTransactionId() == null and detail.transactionType().name() != 'REVERSAL'}">
+  <section th:if="${detail != null}"
+    th:with="isReversible=${detail.status().name() == 'SUCCESS' and detail.reversedByTransactionId() == null and detail.transactionType().name() != 'REVERSAL'}">
 
-  <nav class="breadcrumb" aria-label="Breadcrumb">
-    <a th:href="@{/history(email=${selectedEmail})}">History</a>
-    <th:block th:replace="~{fragments/icons :: vc-icon('chevron-right', 'vc-icon-sm')}" />
-    <span>Transaction</span>
-  </nav>
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      <a th:href="@{/history(viewAs=${viewAsEmail != null and viewAsEmail != '' ? viewAsEmail : null})}">History</a>
+      <th:block th:replace="~{fragments/icons :: vc-icon('chevron-right', 'vc-icon-sm')}" />
+      <span>Transaction</span>
+    </nav>
 
-  <div class="page-head">
-    <div>
-      <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: var(--space-2);">
-        <span class="badge badge-neutral" th:text="${ui.friendlyTypeLabel(detail.transactionType(), null)}">Added credits</span>
-        <span class="badge" th:classappend="${ui.assetChipClass(detail.assetCode())}" th:text="${ui.friendlyAssetLabel(detail.assetCode())}">Gold Coins</span>
-        <span class="badge"
-              th:classappend="${detail.status().name() == 'SUCCESS'} ? ' badge-success' : ' badge-danger'"
-              th:text="${ui.friendlyStatusLabel(detail.status())}">Completed</span>
-      </div>
-      <h1>Double-Entry Movement</h1>
-      <p class="page-head-sub">
-        <span class="t-num" th:text="${#numbers.formatInteger(detail.amount() ?: 0, 1, 'COMMA') + ' ' + ui.friendlyAssetLabel(detail.assetCode())}">100 Gold Coins</span>
-        &middot;
-        <time class="local-time" th:attr="datetime=${detail.createdAt()},data-utc=${detail.createdAt()}" th:text="${detail.createdAt()}">timestamp</time>
-      </p>
-    </div>
-
-    <div class="page-cta-row">
-      <button type="button" class="copy-btn" th:attr="data-copy-value=${detail.transactionId()}">
-        <th:block th:replace="~{fragments/icons :: vc-icon('copy', 'vc-icon-sm')}" />
-        <span data-copy-label>Copy Transaction ID</span>
-      </button>
-      <button type="button"
-              th:if="${isReversible and (showAdminNav == null or showAdminNav)}"
-              id="openReverseModalBtn"
-              class="btn btn-danger btn-sm">
-        <th:block th:replace="~{fragments/icons :: vc-icon('reverse', 'vc-icon-sm')}" />
-        <span>Reverse Transaction</span>
-      </button>
-    </div>
-  </div>
-
-  <!-- Relationship Banners -->
-  <div th:if="${detail.reversedByTransactionId() != null}" class="vc-banner vc-banner-amber card-enter">
-    <div style="display: flex; align-items: center; gap: 8px;">
-      <th:block th:replace="~{fragments/icons :: vc-icon('info', 'vc-icon-sm')}" />
-      <span>This transaction was cleanly offset by a later reversal entry.</span>
-    </div>
-    <a th:href="@{/transactions/{id}(id=${detail.reversedByTransactionId()},email=${selectedEmail})}" class="btn btn-secondary btn-sm">View reversal</a>
-  </div>
-
-  <div th:if="${detail.originalTransactionId() != null}" class="vc-banner vc-banner-info card-enter">
-    <div style="display: flex; align-items: center; gap: 8px;">
-      <th:block th:replace="~{fragments/icons :: vc-icon('reverse', 'vc-icon-sm')}" />
-      <span>
-        Reversal entry
-        <span th:if="${detail.reversalReason() != null and !detail.reversalReason().isBlank()}" th:text="'— Reason: ' + ${detail.reversalReason()}">reason</span>
-      </span>
-    </div>
-    <a th:href="@{/transactions/{id}(id=${detail.originalTransactionId()},email=${selectedEmail})}" class="btn btn-secondary btn-sm">View original</a>
-  </div>
-
-  <!-- Visual Two-Leg Double-Entry Flow -->
-  <div th:if="${detail.entries() != null and detail.entries().size() == 2}" class="vc-card vc-glass-2 card-enter" style="margin-bottom: var(--space-5);">
-    <div class="vc-card-header">
-      <h2>Balanced Account Movement</h2>
-      <span class="badge badge-success">Net system delta: 0</span>
-    </div>
-
-    <div class="ledger-flow-visual"
-         th:with="fromLeg=${detail.entries()[0].entryType().name() == 'DEBIT' ? detail.entries()[0] : detail.entries()[1]},
-                  toLeg=${detail.entries()[0].entryType().name() == 'CREDIT' ? detail.entries()[0] : detail.entries()[1]}">
-      <div class="ledger-leg-box">
-        <span class="badge badge-danger" style="margin-bottom: 8px;">Deducted from</span>
-        <strong style="display: block; font-size: 1rem;" th:text="${fromLeg.accountType().name() == 'SYSTEM' ? 'Platform Treasury' : fromLeg.owner()}">Source</strong>
-        <div class="t-num" style="margin-top: 8px; color: var(--danger); font-weight: 700; font-size: 1.2rem;"
-             th:text="'-' + ${#numbers.formatInteger(fromLeg.amount(), 1, 'COMMA')}">-100</div>
-        <div class="t-xs t-muted" style="margin-top: 4px;">
-          Balance after: <strong class="t-num" th:text="${#numbers.formatInteger(fromLeg.balanceAfter(), 1, 'COMMA')}">0</strong>
+    <div class="page-head">
+      <div>
+        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: var(--space-2);">
+          <span class="badge badge-neutral" th:text="${ui.friendlyTypeLabel(detail.transactionType(), null)}">Added
+            credits</span>
+          <span class="badge" th:classappend="${ui.assetChipClass(detail.assetCode())}"
+            th:text="${ui.friendlyAssetLabel(detail.assetCode())}">Gold Coins</span>
+          <span class="badge"
+            th:classappend="${detail.status().name() == 'SUCCESS'} ? ' badge-success' : ' badge-danger'"
+            th:text="${ui.friendlyStatusLabel(detail.status())}">Completed</span>
         </div>
+        <h1>Double-Entry Movement</h1>
+        <p class="page-head-sub">
+          <span class="t-num"
+            th:text="${#numbers.formatInteger(detail.amount() ?: 0, 1, 'COMMA') + ' ' + ui.friendlyAssetLabel(detail.assetCode())}">100
+            Gold Coins</span>
+          &middot;
+          <time class="local-time" th:attr="datetime=${detail.createdAt()},data-utc=${detail.createdAt()}"
+            th:text="${detail.createdAt()}">timestamp</time>
+        </p>
       </div>
 
-      <div class="ledger-flow-connector">
-        <span class="badge t-num" th:classappend="${ui.assetChipClass(detail.assetCode())}"
-              th:text="${#numbers.formatInteger(detail.amount() ?: 0, 1, 'COMMA') + ' ' + ui.friendlyAssetLabel(detail.assetCode())}">100</span>
-        <span class="vc-flow-arrow-pill">
-          <span class="vc-flow-arrow" style="display: inline-flex;">
-            <th:block th:replace="~{fragments/icons :: vc-icon('arrow-right', 'vc-icon')}" />
-          </span>
-        </span>
-      </div>
-
-      <div class="ledger-leg-box">
-        <span class="badge badge-success" style="margin-bottom: 8px;">Credited to</span>
-        <strong style="display: block; font-size: 1rem;" th:text="${toLeg.accountType().name() == 'SYSTEM' ? 'Platform Treasury' : toLeg.owner()}">Destination</strong>
-        <div class="t-num" style="margin-top: 8px; color: var(--success); font-weight: 700; font-size: 1.2rem;"
-             th:text="'+' + ${#numbers.formatInteger(toLeg.amount(), 1, 'COMMA')}">+100</div>
-        <div class="t-xs t-muted" style="margin-top: 4px;">
-          Balance after: <strong class="t-num" th:text="${#numbers.formatInteger(toLeg.balanceAfter(), 1, 'COMMA')}">100</strong>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Technical Reference Details (Collapsed or clean cards with copy buttons) -->
-  <div class="vc-card vc-glass-1 card-enter stagger-1">
-    <div class="vc-card-header">
-      <h2>Verification &amp; Technical References</h2>
-    </div>
-    <div class="meta-kv-grid">
-      <div class="meta-kv-item">
-        <div class="t-xs t-muted">Transaction Reference</div>
-        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px;">
-          <code class="t-num t-small" th:text="${ui.shortId(detail.transactionId())}">id</code>
-          <button type="button" class="copy-btn" th:attr="data-copy-value=${detail.transactionId()}">
-            <th:block th:replace="~{fragments/icons :: vc-icon('copy', 'vc-icon-sm')}" />
-            <span data-copy-label>Copy full UUID</span>
-          </button>
-        </div>
-      </div>
-
-      <div class="meta-kv-item">
-        <div class="t-xs t-muted">Safe Replay Key</div>
-        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px;">
-          <code class="t-num t-small" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" th:text="${detail.idempotencyKey()}">key</code>
-          <button type="button" class="copy-btn" th:attr="data-copy-value=${detail.idempotencyKey()}">
-            <th:block th:replace="~{fragments/icons :: vc-icon('copy', 'vc-icon-sm')}" />
-            <span data-copy-label>Copy key</span>
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <div class="table-wrap" style="margin-top: var(--space-4);" th:if="${detail.entries() != null and !detail.entries().isEmpty()}">
-      <table class="data-table">
-        <thead>
-          <tr>
-            <th>Account Owner</th>
-            <th>Role</th>
-            <th>Direction</th>
-            <th class="th-num">Amount</th>
-            <th class="th-num">Balance After</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr th:each="e : ${detail.entries()}">
-            <td th:text="${e.accountType().name() == 'SYSTEM' ? 'Platform Treasury' : e.owner()}">owner</td>
-            <td>
-              <span class="badge" th:classappend="${e.accountType().name() == 'SYSTEM'} ? ' badge-neutral' : ' badge-info'"
-                    th:text="${e.accountType().name() == 'SYSTEM'} ? 'Treasury' : 'User wallet'">User</span>
-            </td>
-            <td>
-              <span class="badge" th:classappend="${e.entryType().name() == 'CREDIT'} ? ' badge-success' : ' badge-danger'"
-                    th:text="${e.entryType().name() == 'CREDIT'} ? 'Credit' : 'Debit'">Credit</span>
-            </td>
-            <td class="td-num" th:text="${#numbers.formatInteger(e.amount(), 1, 'COMMA')}">100</td>
-            <td class="td-num" th:text="${#numbers.formatInteger(e.balanceAfter(), 1, 'COMMA')}">500</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-  </div>
-
-  <!-- Accessible Reversal Confirmation Modal -->
-  <div id="reverseModal" class="vc-modal-backdrop vc-hidden" role="dialog" aria-modal="true" aria-labelledby="reverseModalTitle">
-    <div class="vc-modal vc-glass-3">
-      <div class="vc-modal-head">
-        <h2 id="reverseModalTitle">Reverse Transaction</h2>
-        <button type="button" class="btn btn-ghost btn-icon" data-close-modal="reverseModal" aria-label="Close reversal dialog">
-          <th:block th:replace="~{fragments/icons :: vc-icon('close', 'vc-icon-sm')}" />
+      <div class="page-cta-row">
+        <button type="button" class="copy-btn" th:attr="data-copy-value=${detail.transactionId()}">
+          <th:block th:replace="~{fragments/icons :: vc-icon('copy', 'vc-icon-sm')}" />
+          <span data-copy-label>Copy Transaction ID</span>
+        </button>
+        <button type="button" th:if="${isReversible and (showAdminNav == null or showAdminNav)}"
+          id="openReverseModalBtn" class="btn btn-danger btn-sm">
+          <th:block th:replace="~{fragments/icons :: vc-icon('reverse', 'vc-icon-sm')}" />
+          <span>Reverse Transaction</span>
         </button>
       </div>
-      <p class="t-ink-2" style="margin-bottom: var(--space-4);">
-        Posting a reversal creates an equal and opposite entry rather than erasing ledger history. Neither account can drop below zero.
-      </p>
-      <form id="reverseTxForm" th:attr="data-tx-id=${detail.transactionId()}">
-        <div class="form-field">
-          <label class="form-label" for="reversalReason">Reason for reversal (optional)</label>
-          <input id="reversalReason" name="reason" type="text" class="vc-input" placeholder="e.g. Duplicate order, customer refund..." maxlength="200" />
-        </div>
-        <div id="reversalError" class="field-error" role="alert"></div>
-        <div class="vc-modal-actions">
-          <button type="button" class="btn btn-secondary" data-close-modal="reverseModal">Cancel</button>
-          <button type="submit" id="confirmReverseSubmitBtn" class="btn btn-danger">Post reversal</button>
-        </div>
-      </form>
     </div>
-  </div>
-</section>
+
+    <!-- Relationship Banners -->
+    <div th:if="${detail.reversedByTransactionId() != null}" class="vc-banner vc-banner-amber card-enter">
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <th:block th:replace="~{fragments/icons :: vc-icon('info', 'vc-icon-sm')}" />
+        <span>This transaction was cleanly offset by a later reversal entry.</span>
+      </div>
+      <a th:href="@{/transactions/{id}(id=${detail.reversedByTransactionId()},viewAs=${viewAsEmail != null and viewAsEmail != '' ? viewAsEmail : null})}"
+        class="btn btn-secondary btn-sm">View reversal</a>
+    </div>
+
+    <div th:if="${detail.originalTransactionId() != null}" class="vc-banner vc-banner-info card-enter">
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <th:block th:replace="~{fragments/icons :: vc-icon('reverse', 'vc-icon-sm')}" />
+        <span>
+          Reversal entry
+          <span th:if="${detail.reversalReason() != null and !detail.reversalReason().isBlank()}"
+            th:text="'— Reason: ' + ${detail.reversalReason()}">reason</span>
+        </span>
+      </div>
+      <a th:href="@{/transactions/{id}(id=${detail.originalTransactionId()},viewAs=${viewAsEmail != null and viewAsEmail != '' ? viewAsEmail : null})}"
+        class="btn btn-secondary btn-sm">View original</a>
+    </div>
+
+    <!-- Visual Two-Leg Double-Entry Flow -->
+    <div th:if="${detail.entries() != null and detail.entries().size() == 2}" class="vc-card vc-glass-2 card-enter"
+      style="margin-bottom: var(--space-5);">
+      <div class="vc-card-header">
+        <h2>Balanced Account Movement</h2>
+        <span class="badge badge-success">Net system delta: 0</span>
+      </div>
+
+      <div class="ledger-flow-visual"
+        th:with="fromLeg=${detail.entries()[0].entryType().name() == 'DEBIT' ? detail.entries()[0] : detail.entries()[1]},
+                  toLeg=${detail.entries()[0].entryType().name() == 'CREDIT' ? detail.entries()[0] : detail.entries()[1]}">
+        <div class="ledger-leg-box">
+          <span class="badge badge-danger" style="margin-bottom: 8px;">Deducted from</span>
+          <strong style="display: block; font-size: 1rem;"
+            th:text="${fromLeg.accountType().name() == 'SYSTEM' ? 'Platform Treasury' : fromLeg.owner()}">Source</strong>
+          <div class="t-num" style="margin-top: 8px; color: var(--danger); font-weight: 700; font-size: 1.2rem;"
+            th:text="'-' + ${#numbers.formatInteger(fromLeg.amount(), 1, 'COMMA')}">-100</div>
+          <div class="t-xs t-muted" style="margin-top: 4px;">
+            Balance after: <strong class="t-num"
+              th:text="${#numbers.formatInteger(fromLeg.balanceAfter(), 1, 'COMMA')}">0</strong>
+          </div>
+        </div>
+
+        <div class="ledger-flow-connector">
+          <span class="badge t-num" th:classappend="${ui.assetChipClass(detail.assetCode())}"
+            th:text="${#numbers.formatInteger(detail.amount() ?: 0, 1, 'COMMA') + ' ' + ui.friendlyAssetLabel(detail.assetCode())}">100</span>
+          <span class="vc-flow-arrow-pill">
+            <span class="vc-flow-arrow" style="display: inline-flex;">
+              <th:block th:replace="~{fragments/icons :: vc-icon('arrow-right', 'vc-icon')}" />
+            </span>
+          </span>
+        </div>
+
+        <div class="ledger-leg-box">
+          <span class="badge badge-success" style="margin-bottom: 8px;">Credited to</span>
+          <strong style="display: block; font-size: 1rem;"
+            th:text="${toLeg.accountType().name() == 'SYSTEM' ? 'Platform Treasury' : toLeg.owner()}">Destination</strong>
+          <div class="t-num" style="margin-top: 8px; color: var(--success); font-weight: 700; font-size: 1.2rem;"
+            th:text="'+' + ${#numbers.formatInteger(toLeg.amount(), 1, 'COMMA')}">+100</div>
+          <div class="t-xs t-muted" style="margin-top: 4px;">
+            Balance after: <strong class="t-num"
+              th:text="${#numbers.formatInteger(toLeg.balanceAfter(), 1, 'COMMA')}">100</strong>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Technical Reference Details (Collapsed or clean cards with copy buttons) -->
+    <div class="vc-card vc-glass-1 card-enter stagger-1">
+      <div class="vc-card-header">
+        <h2>Verification &amp; Technical References</h2>
+      </div>
+      <div class="meta-kv-grid">
+        <div class="meta-kv-item">
+          <div class="t-xs t-muted">Transaction Reference</div>
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px;">
+            <code class="t-num t-small" th:text="${ui.shortId(detail.transactionId())}">id</code>
+            <button type="button" class="copy-btn" th:attr="data-copy-value=${detail.transactionId()}">
+              <th:block th:replace="~{fragments/icons :: vc-icon('copy', 'vc-icon-sm')}" />
+              <span data-copy-label>Copy full UUID</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="meta-kv-item">
+          <div class="t-xs t-muted">Safe Replay Key</div>
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px;">
+            <code class="t-num t-small" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"
+              th:text="${detail.idempotencyKey()}">key</code>
+            <button type="button" class="copy-btn" th:attr="data-copy-value=${detail.idempotencyKey()}">
+              <th:block th:replace="~{fragments/icons :: vc-icon('copy', 'vc-icon-sm')}" />
+              <span data-copy-label>Copy key</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="table-wrap" style="margin-top: var(--space-4);"
+        th:if="${detail.entries() != null and !detail.entries().isEmpty()}">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Account Owner</th>
+              <th>Role</th>
+              <th>Direction</th>
+              <th class="th-num">Amount</th>
+              <th class="th-num">Balance After</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="e : ${detail.entries()}">
+              <td th:text="${e.accountType().name() == 'SYSTEM' ? 'Platform Treasury' : e.owner()}">owner</td>
+              <td>
+                <span class="badge"
+                  th:classappend="${e.accountType().name() == 'SYSTEM'} ? ' badge-neutral' : ' badge-info'"
+                  th:text="${e.accountType().name() == 'SYSTEM'} ? 'Treasury' : 'User wallet'">User</span>
+              </td>
+              <td>
+                <span class="badge"
+                  th:classappend="${e.entryType().name() == 'CREDIT'} ? ' badge-success' : ' badge-danger'"
+                  th:text="${e.entryType().name() == 'CREDIT'} ? 'Credit' : 'Debit'">Credit</span>
+              </td>
+              <td class="td-num" th:text="${#numbers.formatInteger(e.amount(), 1, 'COMMA')}">100</td>
+              <td class="td-num" th:text="${#numbers.formatInteger(e.balanceAfter(), 1, 'COMMA')}">500</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Accessible Reversal Confirmation Modal -->
+    <div th:if="${showAdminNav == true}" id="reverseModal" class="vc-modal-backdrop vc-hidden" role="dialog"
+      aria-modal="true" aria-labelledby="reverseModalTitle">
+      <div class="vc-modal vc-glass-3">
+        <div class="vc-modal-head">
+          <h2 id="reverseModalTitle">Reverse Transaction</h2>
+          <button type="button" class="btn btn-ghost btn-icon" data-close-modal="reverseModal"
+            aria-label="Close reversal dialog">
+            <th:block th:replace="~{fragments/icons :: vc-icon('close', 'vc-icon-sm')}" />
+          </button>
+        </div>
+        <p class="t-ink-2" style="margin-bottom: var(--space-4);">
+          Posting a reversal creates an equal and opposite entry rather than erasing ledger history. Neither account can
+          drop below zero.
+        </p>
+        <form id="reverseTxForm" th:attr="data-tx-id=${detail.transactionId()}">
+          <div class="form-field">
+            <label class="form-label" for="reversalReason">Reason for reversal (optional)</label>
+            <input id="reversalReason" name="reason" type="text" class="vc-input"
+              placeholder="e.g. Duplicate order, customer refund..." maxlength="200" />
+          </div>
+          <div id="reversalError" class="field-error" role="alert"></div>
+          <div class="vc-modal-actions">
+            <button type="button" class="btn btn-secondary" data-close-modal="reverseModal">Cancel</button>
+            <button type="submit" id="confirmReverseSubmitBtn" class="btn btn-danger">Post reversal</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </section>
 </body>
+
 </html>

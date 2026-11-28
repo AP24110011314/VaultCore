@@ -26,6 +26,7 @@ import io.micrometer.core.instrument.Timer;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -66,8 +67,30 @@ public class TransactionProcessor {
         this.meterRegistry = meterRegistry != null ? meterRegistry : new SimpleMeterRegistry();
     }
 
+    public record IdempotencyExpectation(
+            TransactionType type,
+            String actorEmail,
+            String receiverEmail,
+            String assetCode,
+            Long amount,
+            UUID originalTransactionId
+    ) {
+        public static IdempotencyExpectation forSingle(TransactionRequestDto req) {
+            return new IdempotencyExpectation(req.type(), req.email(), null, req.assetCode(), req.amount(), null);
+        }
+
+        public static IdempotencyExpectation forTransfer(TransferRequestDto req) {
+            return new IdempotencyExpectation(TransactionType.TRANSFER, req.senderEmail(), req.receiverEmail(), req.assetCode(), req.amount(), null);
+        }
+
+        public static IdempotencyExpectation forReversal(UUID originalTxId) {
+            return new IdempotencyExpectation(TransactionType.REVERSAL, null, null, null, null, originalTxId);
+        }
+    }
+
     @Transactional
     public TransactionResult process(TransactionRequestDto request) {
+        IdempotencyExpectation expectation = IdempotencyExpectation.forSingle(request);
         Timer.Sample sample = Timer.start(meterRegistry);
         try {
             if (request.type() == TransactionType.TRANSFER || request.type() == TransactionType.REVERSAL) {
@@ -78,7 +101,7 @@ public class TransactionProcessor {
             // 1. Fast path: find transaction by idempotencyKey
             Optional<Transaction> existing = transactionRepository.findByIdempotencyKey(request.idempotencyKey());
             if (existing.isPresent()) {
-                return replay(existing.get());
+                return replay(existing.get(), expectation);
             }
 
             // 2. Load user and asset; resolve account IDs only
@@ -104,7 +127,7 @@ public class TransactionProcessor {
             // 4. Re-check idempotency under lock
             Optional<Transaction> txUnderLock = transactionRepository.findByIdempotencyKey(request.idempotencyKey());
             if (txUnderLock.isPresent()) {
-                return replay(txUnderLock.get());
+                return replay(txUnderLock.get(), expectation);
             }
 
             // 5. Debit and credit according to transaction type
@@ -159,12 +182,13 @@ public class TransactionProcessor {
 
     @Transactional
     public TransactionResult transfer(TransferRequestDto request) {
+        IdempotencyExpectation expectation = IdempotencyExpectation.forTransfer(request);
         Timer.Sample sample = Timer.start(meterRegistry);
         try {
             // 1. Fast path: idempotency check
             Optional<Transaction> existing = transactionRepository.findByIdempotencyKey(request.idempotencyKey());
             if (existing.isPresent()) {
-                return replay(existing.get());
+                return replay(existing.get(), expectation);
             }
 
             if (request.senderEmail().trim().equalsIgnoreCase(request.receiverEmail().trim())) {
@@ -194,7 +218,7 @@ public class TransactionProcessor {
             // 4. Re-check idempotency under lock
             Optional<Transaction> txUnderLock = transactionRepository.findByIdempotencyKey(request.idempotencyKey());
             if (txUnderLock.isPresent()) {
-                return replay(txUnderLock.get());
+                return replay(txUnderLock.get(), expectation);
             }
 
             // 5. Debit sender, credit receiver
@@ -235,12 +259,13 @@ public class TransactionProcessor {
 
     @Transactional
     public TransactionResult reverse(UUID originalTxId, ReversalRequestDto request) {
+        IdempotencyExpectation expectation = IdempotencyExpectation.forReversal(originalTxId);
         Timer.Sample sample = Timer.start(meterRegistry);
         try {
             // 1. Fast path: idempotency check
             Optional<Transaction> existing = transactionRepository.findByIdempotencyKey(request.idempotencyKey());
             if (existing.isPresent()) {
-                return replay(existing.get());
+                return replay(existing.get(), expectation);
             }
 
             // 2. Validate original transaction rules
@@ -281,7 +306,7 @@ public class TransactionProcessor {
             // 4. Re-check idempotency and double-reversal under lock
             Optional<Transaction> txUnderLock = transactionRepository.findByIdempotencyKey(request.idempotencyKey());
             if (txUnderLock.isPresent()) {
-                return replay(txUnderLock.get());
+                return replay(txUnderLock.get(), expectation);
             }
             if (transactionRepository.findByOriginalTransactionId(originalTxId).isPresent()) {
                 throw new ConflictException("Transaction has already been reversed");
@@ -330,8 +355,16 @@ public class TransactionProcessor {
     }
 
     public TransactionResult replay(Transaction transaction) {
+        return replay(transaction, null);
+    }
+
+    public TransactionResult replay(Transaction transaction, IdempotencyExpectation expectation) {
         List<LedgerEntry> entries = ledgerEntryRepository.findByTransactionId(transaction.getId());
         LedgerEntry primaryEntry = selectPrimaryEntry(entries, transaction.getType());
+
+        if (expectation != null) {
+            verifyIdempotencyExpectation(transaction, entries, primaryEntry, expectation);
+        }
 
         meterRegistry.counter("vaultcore.transactions.replays", "type", transaction.getType().name()).increment();
 
@@ -344,6 +377,59 @@ public class TransactionProcessor {
                 transaction.getCreatedAt()
         );
         return new TransactionResult(response, true);
+    }
+
+    private void verifyIdempotencyExpectation(Transaction transaction,
+                                              List<LedgerEntry> entries,
+                                              LedgerEntry primaryEntry,
+                                              IdempotencyExpectation expectation) {
+        if (expectation.type() != null && transaction.getType() != expectation.type()) {
+            throw new ConflictException("Idempotency key was already used for a different request");
+        }
+        if (expectation.originalTransactionId() != null) {
+            UUID actualOriginalId = transaction.getOriginalTransaction() != null
+                    ? transaction.getOriginalTransaction().getId()
+                    : null;
+            if (!Objects.equals(actualOriginalId, expectation.originalTransactionId())) {
+                throw new ConflictException("Idempotency key was already used for a different request");
+            }
+        }
+        if (expectation.assetCode() != null) {
+            String actualAsset = primaryEntry.getAccount() != null && primaryEntry.getAccount().getAsset() != null
+                    ? primaryEntry.getAccount().getAsset().getCode()
+                    : null;
+            if (actualAsset == null || !actualAsset.equalsIgnoreCase(expectation.assetCode().trim())) {
+                throw new ConflictException("Idempotency key was already used for a different request");
+            }
+        }
+        if (expectation.amount() != null && Math.abs(primaryEntry.getAmount()) != expectation.amount()) {
+            throw new ConflictException("Idempotency key was already used for a different request");
+        }
+        if (expectation.actorEmail() != null) {
+            String actorEmail = null;
+            if (transaction.getType() == TransactionType.TRANSFER) {
+                actorEmail = entries.stream()
+                        .filter(e -> e.getType() == LedgerEntryType.DEBIT && e.getAccount() != null && e.getAccount().getUser() != null)
+                        .map(e -> e.getAccount().getUser().getEmail())
+                        .findFirst()
+                        .orElse(null);
+            } else if (primaryEntry.getAccount() != null && primaryEntry.getAccount().getUser() != null) {
+                actorEmail = primaryEntry.getAccount().getUser().getEmail();
+            }
+            if (actorEmail == null || !actorEmail.equalsIgnoreCase(expectation.actorEmail().trim())) {
+                throw new ConflictException("Idempotency key was already used for a different request");
+            }
+        }
+        if (expectation.receiverEmail() != null) {
+            String receiverEmail = entries.stream()
+                    .filter(e -> e.getType() == LedgerEntryType.CREDIT && e.getAccount() != null && e.getAccount().getUser() != null)
+                    .map(e -> e.getAccount().getUser().getEmail())
+                    .findFirst()
+                    .orElse(null);
+            if (receiverEmail == null || !receiverEmail.equalsIgnoreCase(expectation.receiverEmail().trim())) {
+                throw new ConflictException("Idempotency key was already used for a different request");
+            }
+        }
     }
 
     private LedgerEntry selectPrimaryEntry(List<LedgerEntry> entries, TransactionType type) {
