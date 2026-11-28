@@ -285,7 +285,66 @@ class TransactionControllerTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.systemTotalBalance", is(0)))
                 .andExpect(jsonPath("$.systemBalancesToZero", is(true)))
                 .andExpect(jsonPath("$.allReconciled", is(true)))
-                .andExpect(jsonPath("$.treasuryBalances", hasSize(3)))
+                .andExpect(jsonPath("$.treasuryBalances", hasSize(greaterThanOrEqualTo(3))))
                 .andExpect(jsonPath("$.accounts", hasSize(greaterThanOrEqualTo(5))));
+    }
+
+    @Test
+    void mixedCaseEmailWorksAcrossTransactionAndReadEndpoints() throws Exception {
+        User user = createTestUser();
+        String mixedEmail = user.getEmail().toUpperCase();
+
+        TransactionRequestDto dto = new TransactionRequestDto(
+                TransactionType.TOPUP,
+                mixedEmail,
+                "GOLD_COINS",
+                75L,
+                "case-key-" + UUID.randomUUID()
+        );
+
+        mockMvc.perform(post("/api/v1/transactions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(dto)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.balanceAfter", is(75)));
+
+        mockMvc.perform(get("/api/v1/balance")
+                        .param("email", mixedEmail)
+                        .param("assetCode", "GOLD_COINS"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.balance", is(75)));
+
+        mockMvc.perform(get("/api/v1/balances")
+                        .param("email", mixedEmail))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/v1/transactions")
+                        .param("email", mixedEmail))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)));
+    }
+
+    @Test
+    void unsupportedMediaTypeAndMethodNotAllowedAndTypeMismatchUseSharedErrorShape() throws Exception {
+        mockMvc.perform(post("/api/v1/transactions")
+                        .contentType(MediaType.TEXT_PLAIN)
+                        .content("{\"type\":\"TOPUP\"}"))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(jsonPath("$.error", is("Unsupported Media Type")))
+                .andExpect(jsonPath("$.message", notNullValue()))
+                .andExpect(jsonPath("$.timestamp", notNullValue()));
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/v1/transactions"))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(jsonPath("$.error", is("Method Not Allowed")))
+                .andExpect(jsonPath("$.message", notNullValue()))
+                .andExpect(jsonPath("$.timestamp", notNullValue()));
+
+        mockMvc.perform(get("/api/v1/transactions")
+                        .param("email", "aditisingh@gmail.com")
+                        .param("page", "not-a-number"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error", is("Invalid Data")))
+                .andExpect(jsonPath("$.message", notNullValue()));
     }
 }

@@ -1,132 +1,258 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" lang="en">
-<head th:replace="~{layout :: htmlhead('Transaction History')}"></head>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: layout(~{::title}, ~{::section})}">
+<head>
+  <title>Transaction History - VaultCore</title>
+</head>
 <body>
-
-<header th:replace="~{layout :: header('history')}"></header>
-
-<main id="main" class="main-content">
-  <div class="page-header">
+<section>
+  <div class="page-head">
     <div>
-      <h1 class="page-title">Transaction History</h1>
-      <p class="page-subtitle" th:if="${selectedUser != null}">
-        Immutable audit log of all transactions for
-        <strong th:text="${selectedUser.name}">User</strong> (<span th:text="${selectedUser.email}">email</span>)
+      <span class="vc-eyebrow">
+        <span class="vc-eyebrow-bar" aria-hidden="true"></span>
+        <span>Wallet Ledger</span>
+      </span>
+      <h1>Transaction History</h1>
+      <p class="page-head-sub" th:if="${selectedUser != null}">
+        Showing activity for <strong th:text="${selectedUser.name()}">User</strong>
+        <span class="t-muted" th:text="'(' + ${selectedUser.email()} + ')'">(email)</span>
       </p>
     </div>
-    <div>
-      <a th:href="@{/transactions/new(email=${selectedEmail})}" class="btn btn-primary">
-        + New Transaction
+
+    <div class="page-cta-row">
+      <a th:if="${selectedUser != null}"
+         th:href="@{/api/v1/transactions/export(email=${selectedEmail},type=${filterType != '' ? filterType : null},assetCode=${filterAssetCode != '' ? filterAssetCode : null},from=${filterFrom != '' ? filterFrom : null},to=${filterTo != '' ? filterTo : null})}"
+         class="btn btn-secondary btn-sm">
+        <th:block th:replace="~{fragments/icons :: vc-icon('download', 'vc-icon-sm')}" />
+        <span>Export CSV</span>
+      </a>
+      <a th:href="@{/transactions/new(email=${selectedEmail})}" class="btn btn-primary btn-sm">
+        <th:block th:replace="~{fragments/icons :: vc-icon('plus', 'vc-icon-sm')}" />
+        <span>New Transaction</span>
       </a>
     </div>
   </div>
 
-  <div class="table-container glass animate-enter" style="--i: 1;" th:if="${transactions != null and !transactions.isEmpty()}">
-    <table class="table" aria-label="Transaction History Table">
-      <thead>
-        <tr>
-          <th scope="col">Type</th>
-          <th scope="col">Asset</th>
-          <th scope="col">Amount</th>
-          <th scope="col">Status</th>
-          <th scope="col">Date &amp; Time (Local)</th>
-          <th scope="col">Transaction ID</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr th:each="tx : ${transactions}">
-          <td>
-            <span class="badge"
-                  th:classappend="${tx.transactionType.name() == 'TOPUP' ? 'badge-topup' : (tx.transactionType.name() == 'BONUS' ? 'badge-bonus' : 'badge-spend')}"
-                  th:text="${tx.transactionType}">
-              TOPUP
-            </span>
-          </td>
-          <td>
-            <span class="asset-name"
-                  th:text="${tx.assetCode == 'GOLD_COINS' ? 'Gold Coins' : (tx.assetCode == 'DIAMONDS' ? 'Diamonds' : (tx.assetCode == 'LOYALTY_POINTS' ? 'Loyalty Points' : (tx.assetCode != null ? tx.assetCode : '-')))}">Gold Coins</span>
-            <span class="asset-code-sub" th:text="${tx.assetCode}">GOLD_COINS</span>
-          </td>
-          <td>
-            <span th:class="${tx.transactionType.name() == 'SPEND' ? 'amount-debit' : 'amount-credit'}"
-                  th:text="${(tx.transactionType.name() == 'SPEND' ? '-' : '+') + (tx.amount != null ? #numbers.formatInteger(tx.amount, 1, 'COMMA') : '0')}">
-              +100
-            </span>
-          </td>
-          <td>
-            <span class="badge"
-                  th:classappend="${tx.status.name() == 'SUCCESS' ? 'badge-success' : 'badge-failed'}">
-              <span th:if="${tx.status.name() == 'SUCCESS'}" class="breathing-dot" aria-hidden="true"></span>
-              <span th:text="${tx.status}">SUCCESS</span>
-            </span>
-          </td>
-          <td>
-            <span class="tx-timestamp" th:attr="data-utc=${tx.createdAt}" th:text="${tx.createdAt}">
-              2026-11-18 12:00:00
-            </span>
-          </td>
-          <td>
-            <code style="font-size: 0.75rem; color: var(--muted); font-family: var(--font-mono);" th:text="${tx.transactionId}">
-              550e8400-e29b-41d4-a716-446655440000
-            </code>
-          </td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
+  <!-- Glass Filter Toolbar -->
+  <div class="vc-card vc-glass-2 card-enter" style="margin-bottom: var(--space-4);">
+    <form th:action="@{/history}" method="get" class="filter-toolbar" id="historyFilterForm">
+      <input type="hidden" name="email" th:value="${selectedEmail}" />
 
-  <!-- Pagination Controls -->
-  <nav class="pagination animate-enter" style="--i: 2;" aria-label="Transaction pagination" th:if="${totalCount > 0}">
-    <div class="pagination-info">
-      Showing <span th:text="${displayStart}">1</span>
-      to <span th:text="${displayEnd}">10</span>
-      of <span th:text="${totalCount}">50</span> transactions
+      <div class="form-field" style="margin-bottom: 0;">
+        <label class="form-label" for="filterType">Activity type</label>
+        <select id="filterType" name="type" class="vc-select vc-select-sm">
+          <option value="">All activities</option>
+          <option th:each="t : ${transactionTypes}"
+                  th:value="${t.name()}"
+                  th:text="${ui.friendlyTypeLabel(t, null)}"
+                  th:selected="${filterType == t.name()}">Type</option>
+        </select>
+      </div>
+
+      <div class="form-field" style="margin-bottom: 0;">
+        <label class="form-label" for="filterAssetCode">Asset</label>
+        <select id="filterAssetCode" name="assetCode" class="vc-select vc-select-sm">
+          <option value="">All assets</option>
+          <option th:each="a : ${assets}"
+                  th:value="${a.code()}"
+                  th:text="${ui.friendlyAssetLabel(a.code())}"
+                  th:selected="${filterAssetCode == a.code()}">Asset</option>
+        </select>
+      </div>
+
+      <div class="form-field" style="margin-bottom: 0;">
+        <label class="form-label" for="filterFrom">From date</label>
+        <input id="filterFrom" name="from" type="date" class="vc-input vc-select-sm" th:value="${filterFrom}" />
+      </div>
+
+      <div class="form-field" style="margin-bottom: 0;">
+        <label class="form-label" for="filterTo">To date</label>
+        <input id="filterTo" name="to" type="date" class="vc-input vc-select-sm" th:value="${filterTo}" />
+      </div>
+
+      <div class="form-field" style="margin-bottom: 0;">
+        <label class="form-label" for="pageSizeSelect">Rows</label>
+        <select id="pageSizeSelect" name="size" class="vc-select vc-select-sm">
+          <option value="10" th:selected="${pageSize == 10}">10 per page</option>
+          <option value="25" th:selected="${pageSize == 25}">25 per page</option>
+          <option value="50" th:selected="${pageSize == 50}">50 per page</option>
+        </select>
+      </div>
+
+      <div class="form-field" style="margin-bottom: 0;">
+        <label class="form-label" for="historySearchId">Find ID on page</label>
+        <input id="historySearchId" type="search" class="vc-input vc-select-sm" placeholder="Quick ID filter..." />
+      </div>
+
+      <div style="display: flex; gap: 8px;">
+        <button type="submit" class="btn btn-indigo btn-sm" style="flex: 1;">Apply</button>
+        <a th:href="@{/history(email=${selectedEmail})}" class="btn btn-ghost btn-sm">Reset</a>
+      </div>
+    </form>
+
+    <!-- Active Filter Chips & Density Switcher -->
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); margin-top: var(--space-4); flex-wrap: wrap;">
+      <div class="filter-chips-row" style="margin-top: 0;">
+        <span th:if="${filterType != ''}" class="badge badge-info">
+          <span th:text="'Type: ' + ${filterType}">Type</span>
+        </span>
+        <span th:if="${filterAssetCode != ''}" class="badge badge-info">
+          <span th:text="'Asset: ' + ${ui.friendlyAssetLabel(filterAssetCode)}">Asset</span>
+        </span>
+        <span th:if="${filterFrom != ''}" class="badge badge-neutral">
+          <span th:text="'From ' + ${filterFrom}">From</span>
+        </span>
+        <span th:if="${filterTo != ''}" class="badge badge-neutral">
+          <span th:text="'To ' + ${filterTo}">To</span>
+        </span>
+        <a th:if="${filterType != '' or filterAssetCode != '' or filterFrom != '' or filterTo != ''}"
+           th:href="@{/history(email=${selectedEmail})}"
+           class="btn btn-ghost btn-sm">Clear all</a>
+      </div>
+
+      <div class="tab-strip" role="tablist" aria-label="Table row density">
+        <button type="button" class="tab-btn is-active" role="tab" aria-selected="true" data-density="comfortable">Comfortable</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-density="compact">Compact</button>
+      </div>
     </div>
-    <div class="pagination-controls">
-      <a th:if="${hasPrev}"
-         th:href="@{/history(email=${selectedEmail}, page=${currentPage - 1}, size=${pageSize})}"
-         class="btn btn-secondary pagination-pill">
-        &larr; Previous
-      </a>
-      <span th:unless="${hasPrev}"
-            class="btn btn-secondary pagination-pill"
-            style="opacity: 0.5; cursor: not-allowed;">
-        &larr; Previous
-      </span>
 
-      <span class="btn btn-secondary pagination-pill" style="cursor: default;">
-        Page <span th:text="${currentPage + 1}">1</span> of <span th:text="${totalPages > 0 ? totalPages : 1}">1</span>
-      </span>
-
-      <a th:if="${hasNext}"
-         th:href="@{/history(email=${selectedEmail}, page=${currentPage + 1}, size=${pageSize})}"
-         class="btn btn-secondary pagination-pill">
-        Next &rarr;
-      </a>
-      <span th:unless="${hasNext}"
-            class="btn btn-secondary pagination-pill"
-            style="opacity: 0.5; cursor: not-allowed;">
-        Next &rarr;
-      </span>
-    </div>
-  </nav>
-
-  <!-- Empty State -->
-  <div class="card glass empty-state animate-enter" style="--i: 1;" th:if="${transactions == null or transactions.isEmpty()}">
-    <div class="empty-state-icon" aria-hidden="true">📜</div>
-    <div class="empty-state-title">No transactions found</div>
-    <p style="font-size: 0.875rem; margin-top: 0.5rem;">
-      No ledger activity has been recorded for this user yet.
-    </p>
-    <div style="margin-top: 1rem;">
-      <a th:href="@{/transactions/new(email=${selectedEmail})}" class="btn btn-primary">
-        Create First Transaction
-      </a>
+    <div th:if="${filterError != null}" class="vc-banner vc-banner-danger" role="alert" style="margin-top: var(--space-3); margin-bottom: 0;">
+      <span th:text="${filterError}">Invalid filter</span>
     </div>
   </div>
-</main>
 
-<footer th:replace="~{layout :: footer}"></footer>
+  <!-- Results Card -->
+  <div class="vc-card vc-glass-1 card-enter stagger-1">
+    <div th:if="${transactions == null or transactions.isEmpty()}" class="empty-state">
+      <div class="empty-state-icon">
+        <th:block th:replace="~{fragments/icons :: vc-icon('history', 'vc-icon-lg')}" />
+      </div>
+      <h2 th:text="${filterType != '' or filterAssetCode != '' or filterFrom != '' or filterTo != ''} ? 'No transactions match these filters' : 'No transaction history yet'">Empty</h2>
+      <p class="t-muted" style="max-width: 420px;">
+        <span th:if="${filterType != '' or filterAssetCode != '' or filterFrom != '' or filterTo != ''}">
+          Try widening your date range or clearing your active filters.
+        </span>
+        <span th:unless="${filterType != '' or filterAssetCode != '' or filterFrom != '' or filterTo != ''}">
+          Once you add, spend, or transfer credits, every balanced entry appears here.
+        </span>
+      </p>
+      <a th:if="${filterType != '' or filterAssetCode != '' or filterFrom != '' or filterTo != ''}"
+         th:href="@{/history(email=${selectedEmail})}" class="btn btn-secondary btn-sm">Clear filters</a>
+      <a th:unless="${filterType != '' or filterAssetCode != '' or filterFrom != '' or filterTo != ''}"
+         th:href="@{/transactions/new(email=${selectedEmail})}" class="btn btn-primary btn-sm">Make a transaction</a>
+    </div>
 
+    <!-- Desktop Table -->
+    <div th:if="${transactions != null and !transactions.isEmpty()}" class="table-wrap responsive-table-wrap">
+      <table class="data-table" id="historyTable">
+        <thead>
+          <tr>
+            <th>Activity</th>
+            <th>Asset</th>
+            <th class="th-num">Amount</th>
+            <th class="th-num">Balance After</th>
+            <th>Status</th>
+            <th>When</th>
+            <th>Reference</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr th:each="tx : ${transactions}"
+              th:attr="data-tx-id=${tx.transactionId()},data-href=@{/transactions/{id}(id=${tx.transactionId()},email=${selectedEmail})}">
+            <td>
+              <div style="display: flex; align-items: center; gap: 10px;">
+                <span class="asset-icon-disc" style="width: 30px; height: 30px;"
+                      th:style="${tx.direction() == 'DEBIT' or tx.direction() == 'SENT'} ? 'background: var(--danger-bg); color: var(--danger);' : 'background: var(--success-bg); color: var(--success);'">
+                  <th:block th:if="${tx.direction() == 'DEBIT' or tx.direction() == 'SENT'}" th:replace="~{fragments/icons :: vc-icon('arrow-up-right', 'vc-icon-sm')}" />
+                  <th:block th:unless="${tx.direction() == 'DEBIT' or tx.direction() == 'SENT'}" th:replace="~{fragments/icons :: vc-icon('arrow-down-left', 'vc-icon-sm')}" />
+                </span>
+                <div>
+                  <strong th:text="${ui.friendlyTypeLabel(tx.transactionType(), tx.direction())}">Added credits</strong>
+                  <div class="t-xs t-muted" th:if="${tx.counterpartyEmail() != null and tx.counterpartyEmail() != 'Treasury'}"
+                       th:text="${(tx.direction() == 'SENT' ? 'To ' : 'From ') + tx.counterpartyEmail()}">counterparty</div>
+                </div>
+              </div>
+            </td>
+            <td>
+              <span class="badge" th:classappend="${ui.assetChipClass(tx.assetCode())}" th:text="${ui.friendlyAssetLabel(tx.assetCode())}">Gold Coins</span>
+            </td>
+            <td class="td-num"
+                th:style="${tx.direction() == 'DEBIT' or tx.direction() == 'SENT'} ? 'color: var(--danger); font-weight:700;' : 'color: var(--success); font-weight:700;'"
+                th:text="${tx.amount() != null ? ((tx.direction() == 'DEBIT' or tx.direction() == 'SENT' ? '-' : '+') + #numbers.formatInteger(tx.amount(), 1, 'COMMA')) : '-'}">+50</td>
+            <td class="td-num"
+                th:text="${tx.balanceAfter() != null ? #numbers.formatInteger(tx.balanceAfter(), 1, 'COMMA') : '-'}">500</td>
+            <td>
+              <span class="badge"
+                    th:classappend="${tx.status().name() == 'SUCCESS'} ? ' badge-success' : ' badge-danger'"
+                    th:text="${ui.friendlyStatusLabel(tx.status())}">Completed</span>
+            </td>
+            <td>
+              <time class="local-time t-small t-muted" data-format="relative"
+                    th:attr="datetime=${tx.createdAt()},data-utc=${tx.createdAt()}"
+                    th:text="${tx.createdAt()}">just now</time>
+            </td>
+            <td>
+              <div style="display: inline-flex; align-items: center; gap: 6px;">
+                <a th:href="@{/transactions/{id}(id=${tx.transactionId()},email=${selectedEmail})}"
+                   class="t-num t-small"
+                   th:title="${'Open full detail: ' + tx.transactionId()}"
+                   th:text="${ui.shortId(tx.transactionId())}">id</a>
+                <button type="button" class="copy-btn"
+                        th:attr="data-copy-value=${tx.transactionId()}"
+                        aria-label="Copy full reference ID">
+                  <th:block th:replace="~{fragments/icons :: vc-icon('copy', 'vc-icon-sm')}" />
+                </button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Mobile Stacked Card Fallback -->
+    <div th:if="${transactions != null and !transactions.isEmpty()}" class="mobile-tx-cards">
+      <a th:each="tx : ${transactions}"
+         th:href="@{/transactions/{id}(id=${tx.transactionId()},email=${selectedEmail})}"
+         th:attr="data-tx-id=${tx.transactionId()}"
+         class="mobile-tx-card">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+          <strong th:text="${ui.friendlyTypeLabel(tx.transactionType(), tx.direction())}">Added credits</strong>
+          <strong class="t-num"
+                  th:style="${tx.direction() == 'DEBIT' or tx.direction() == 'SENT'} ? 'color: var(--danger);' : 'color: var(--success);'"
+                  th:text="${tx.amount() != null ? ((tx.direction() == 'DEBIT' or tx.direction() == 'SENT' ? '-' : '+') + #numbers.formatInteger(tx.amount(), 1, 'COMMA')) : '-'}">+50</strong>
+        </div>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 6px; font-size: 0.82rem;" class="t-muted">
+          <span class="badge" th:classappend="${ui.assetChipClass(tx.assetCode())}" th:text="${ui.friendlyAssetLabel(tx.assetCode())}">Gold Coins</span>
+          <span class="t-num" th:if="${tx.balanceAfter() != null}" th:text="'Bal: ' + ${#numbers.formatInteger(tx.balanceAfter(), 1, 'COMMA')}">Bal: 500</span>
+        </div>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 6px; font-size: 0.78rem;" class="t-muted">
+          <time class="local-time" data-format="relative" th:attr="datetime=${tx.createdAt()},data-utc=${tx.createdAt()}" th:text="${tx.createdAt()}">just now</time>
+          <span class="badge" th:classappend="${tx.status().name() == 'SUCCESS'} ? ' badge-success' : ' badge-danger'"
+                th:text="${ui.friendlyStatusLabel(tx.status())}">Completed</span>
+        </div>
+      </a>
+    </div>
+
+    <!-- Pagination -->
+    <div class="pagination" th:if="${totalCount > 0}">
+      <span class="t-small t-muted">
+        Showing <strong class="t-num" th:text="${displayStart}">1</strong>–<strong class="t-num" th:text="${displayEnd}">10</strong>
+        of <strong class="t-num" th:text="${totalCount}">10</strong> transactions
+      </span>
+
+      <div class="pagination-controls" th:if="${totalPages > 1}">
+        <a th:if="${hasPrev}"
+           th:href="@{/history(email=${selectedEmail},type=${filterType != '' ? filterType : null},assetCode=${filterAssetCode != '' ? filterAssetCode : null},from=${filterFrom != '' ? filterFrom : null},to=${filterTo != '' ? filterTo : null},page=${currentPage - 1},size=${pageSize})}"
+           class="btn btn-secondary btn-sm">Previous</a>
+        <span class="t-small t-muted">
+          Page <strong th:text="${currentPage + 1}">1</strong> of <strong th:text="${totalPages}">1</strong>
+        </span>
+        <a th:if="${hasNext}"
+           th:href="@{/history(email=${selectedEmail},type=${filterType != '' ? filterType : null},assetCode=${filterAssetCode != '' ? filterAssetCode : null},from=${filterFrom != '' ? filterFrom : null},to=${filterTo != '' ? filterTo : null},page=${currentPage + 1},size=${pageSize})}"
+           class="btn btn-secondary btn-sm">Next</a>
+      </div>
+    </div>
+  </div>
+</section>
 </body>
 </html>

@@ -1,29 +1,24 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" lang="en">
-<head th:replace="~{layout :: htmlhead('System Error')}"></head>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: layout(~{::title}, ~{::section})}">
+<head>
+  <title>Something Went Wrong - VaultCore</title>
+</head>
 <body>
-
-<header th:replace="~{layout :: header('error')}"></header>
-
-<main id="main" class="main-content">
-  <div class="card glass empty-state animate-enter" style="max-width: 600px; margin: 3rem auto; --i: 1;">
-    <div class="empty-state-icon" aria-hidden="true">⚠️</div>
-    <h1 class="empty-state-title" style="font-size: 1.5rem;">Unexpected Error</h1>
-    <p style="margin-top: 0.75rem; color: var(--muted); font-size: 0.9375rem;" th:text="${message != null ? message : 'An unexpected error occurred while processing your request in VaultCore.'}">
-      An unexpected error occurred while processing your request in VaultCore.
+<section class="center-card-shell">
+  <div class="vc-card vc-glass-2 card-enter" style="text-align: center; padding: var(--space-6);">
+    <div class="empty-state-icon" style="margin: 0 auto var(--space-4); background: var(--danger-bg); color: var(--danger);">
+      <th:block th:replace="~{fragments/icons :: vc-icon('alert', 'vc-icon-lg')}" />
+    </div>
+    <h1>Something interrupted this request</h1>
+    <p class="t-muted" style="margin-top: var(--space-2); margin-bottom: var(--space-5);">
+      Your wallet balances and ledger history remain safe and unchanged. Please try again or return to the dashboard.
     </p>
-    <div style="margin-top: 1.5rem; display: flex; justify-content: center; gap: 0.75rem; flex-wrap: wrap;">
-      <a th:href="@{/}" class="btn btn-primary">
-        &larr; Return to Dashboard
-      </a>
-      <a th:href="@{/audit}" class="btn btn-secondary">
-        Check Ledger Audit
-      </a>
+    <div class="page-cta-row" style="justify-content: center;">
+      <a th:href="@{/}" class="btn btn-primary">Back to Dashboard</a>
+      <a th:href="@{/audit}" class="btn btn-secondary">Check Ledger Health</a>
     </div>
   </div>
-</main>
-
-<footer th:replace="~{layout :: footer}"></footer>
-
+</section>
 </body>
 </html>

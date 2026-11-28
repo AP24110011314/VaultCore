@@ -1,0 +1,134 @@
+/* ==========================================================================
+   VaultCore Vivid Light-Glass Palettes (Config-Driven via data-palette)
+   Palettes: aurora (default), mint, sunrise, ocean.
+   All text pairs verified >= 4.5:1 and UI graphics >= 3.0:1 on worst-case glass.
+   ========================================================================== */
+
+:root,
+:root[data-palette="aurora"] {
+  --page-a: #E9E4FA;
+  --page-b: #D3E6F5;
+  --blob-1: #8B5CF6;
+  --blob-2: #FB7185;
+  --blob-3: #22D3EE;
+
+  --ink: #14122E;
+  --ink-2: #35305A;
+  --muted: #51497A;
+
+  --primary: #4C32C9;
+  --primary-text: #4327B8;
+  --primary-2: #7C5CFF;
+  --accent: #F5A524;
+  --accent-text: #8A4B08;
+
+  --asset-gold: #F5A524;
+  --asset-gold-stroke: #A85800;
+  --asset-diamond: #5B8CFF;
+  --asset-diamond-stroke: #2B59D9;
+  --asset-loyalty: #F0609B;
+  --asset-loyalty-stroke: #B82765;
+
+  --success: #166534;
+  --success-bg: #C9EBD4;
+  --danger: #9F1239;
+  --danger-bg: #F8D5DC;
+  --info: #1D4ED8;
+  --info-bg: #D6E2FB;
+}
+
+:root[data-palette="mint"] {
+  --page-a: #E2F4EE;
+  --page-b: #CFE9F0;
+  --blob-1: #34D399;
+  --blob-2: #14B8A6;
+  --blob-3: #FBBF24;
+
+  --ink: #0B2A27;
+  --ink-2: #1F4A45;
+  --muted: #3B605B;
+
+  --primary: #0F766E;
+  --primary-text: #0B5E57;
+  --primary-2: #14B8A6;
+  --accent: #F5B93B;
+  --accent-text: #7A4A06;
+
+  --asset-gold: #F5B93B;
+  --asset-gold-stroke: #965700;
+  --asset-diamond: #14B8A6;
+  --asset-diamond-stroke: #0B6B62;
+  --asset-loyalty: #34D399;
+  --asset-loyalty-stroke: #066E4B;
+
+  --success: #166534;
+  --success-bg: #C9EBD4;
+  --danger: #9F1239;
+  --danger-bg: #F8D5DC;
+  --info: #1D4ED8;
+  --info-bg: #D6E2FB;
+}
+
+:root[data-palette="sunrise"] {
+  --page-a: #F6E9D8;
+  --page-b: #F1D9C6;
+  --blob-1: #F5B042;
+  --blob-2: #F97362;
+  --blob-3: #E879A6;
+
+  --ink: #2B1A08;
+  --ink-2: #4A3318;
+  --muted: #654C30;
+
+  --primary: #7C2D12;
+  --primary-text: #7C2D12;
+  --primary-2: #C2410C;
+  --accent: #F5B042;
+  --accent-text: #7A4A06;
+
+  --asset-gold: #F5B042;
+  --asset-gold-stroke: #9A4C00;
+  --asset-diamond: #F97362;
+  --asset-diamond-stroke: #B83622;
+  --asset-loyalty: #E879A6;
+  --asset-loyalty-stroke: #AE245D;
+
+  --success: #166534;
+  --success-bg: #C9EBD4;
+  --danger: #9F1239;
+  --danger-bg: #F8D5DC;
+  --info: #1D4ED8;
+  --info-bg: #D6E2FB;
+}
+
+:root[data-palette="ocean"] {
+  --page-a: #DCEBFA;
+  --page-b: #D3F0EE;
+  --blob-1: #3B82F6;
+  --blob-2: #22D3EE;
+  --blob-3: #FB7185;
+
+  --ink: #0C1E3A;
+  --ink-2: #26405F;
+  --muted: #41607F;
+
+  --primary: #0B5FA5;
+  --primary-text: #0A5496;
+  --primary-2: #2B8CE0;
+  --accent: #F97362;
+  --accent-text: #9A2E1C;
+
+  --asset-gold: #F59E0B;
+  --asset-gold-stroke: #9E4F00;
+  --asset-diamond: #3B82F6;
+  --asset-diamond-stroke: #1D4ED8;
+  --asset-loyalty: #FB7185;
+  --asset-loyalty-stroke: #B91C4A;
+
+  --success: #166534;
+  --success-bg: #C9EBD4;
+  --danger: #9F1239;
+  --danger-bg: #F8D5DC;
+  --info: #1D4ED8;
+  --info-bg: #D6E2FB;
+}

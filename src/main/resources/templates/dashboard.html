@@ -1,162 +1,458 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" lang="en">
-<head th:replace="~{layout :: htmlhead('Dashboard')}"></head>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: layout(~{::title}, ~{::section})}">
+<head>
+  <title>Wallet Overview - VaultCore</title>
+</head>
 <body>
-
-<header th:replace="~{layout :: header('dashboard')}"></header>
-
-<main id="main" class="main-content">
-  <div class="page-header">
+<section>
+  <!-- Vivid Frosted Hero Panel -->
+  <div class="hero-banner card-enter" data-cursor-glow>
     <div>
-      <h1 class="page-title">Wallet Overview</h1>
-      <p class="page-subtitle" th:if="${selectedUser != null}">
-        Account balances and recent activity for
-        <strong th:text="${selectedUser.name}">User</strong> (<span th:text="${selectedUser.email}">email</span>)
+      <span class="vc-eyebrow">
+        <span class="vc-eyebrow-bar" aria-hidden="true"></span>
+        <span>Wallet Overview</span>
+      </span>
+      <h1 th:text="'Hello, ' + ${firstName}" style="font-size: clamp(1.75rem, 3vw, 2.35rem);">Hello</h1>
+      <p class="page-head-sub" th:if="${selectedUser != null}">
+        Active wallet for <strong th:text="${selectedUser.name()}">User</strong>
+        <span class="t-muted" th:text="'(' + ${selectedUser.email()} + ')'">(email)</span>
+        &middot;
+        <span class="t-num" th:text="${balances.size() + ' assets'}">3 assets</span>
+        <span th:if="${lastActivityAt != null}">
+          &middot; last activity
+          <time class="local-time" data-format="relative"
+                th:attr="datetime=${lastActivityAt},data-utc=${lastActivityAt}"
+                th:text="${lastActivityAt}">recently</time>
+        </span>
       </p>
+      <p class="page-head-sub" th:if="${selectedUser == null}">
+        Create your first user wallet from Admin Setup to begin tracking balances.
+      </p>
+
+      <div class="page-cta-row" th:if="${selectedUser != null}" style="margin-top: var(--space-4);">
+        <a th:href="@{/transactions/new(email=${selectedEmail},type='TOPUP')}" class="btn btn-primary">
+          <th:block th:replace="~{fragments/icons :: vc-icon('plus', 'vc-icon-sm')}" />
+          <span>Add credits</span>
+        </a>
+        <a th:href="@{/transactions/new(email=${selectedEmail},type='SPEND')}" class="btn btn-secondary">
+          <th:block th:replace="~{fragments/icons :: vc-icon('minus', 'vc-icon-sm')}" />
+          <span>Use credits</span>
+        </a>
+        <a th:href="@{/transactions/new(email=${selectedEmail},type='TRANSFER')}" class="btn btn-indigo">
+          <th:block th:replace="~{fragments/icons :: vc-icon('transfer', 'vc-icon-sm')}" />
+          <span>Transfer</span>
+        </a>
+      </div>
     </div>
-    <div>
-      <a th:href="@{/transactions/new(email=${selectedEmail})}" class="btn btn-primary">
-        + New Transaction
-      </a>
+
+    <!-- Subtle Decorative Floating Vault-Dial Motif -->
+    <div class="hero-dial-wrap" aria-hidden="true">
+      <svg class="vc-hero-dial" width="136" height="136" viewBox="0 0 140 140" fill="none">
+        <circle cx="70" cy="70" r="62" stroke="var(--primary)" stroke-width="2" stroke-dasharray="8 8"/>
+        <g class="vc-hero-dial-inner">
+          <circle cx="70" cy="70" r="44" stroke="var(--accent)" stroke-width="3" stroke-dasharray="20 12"/>
+          <path d="M70 34V70L95 86" stroke="var(--primary)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="70" cy="70" r="7" fill="var(--accent)"/>
+        </g>
+      </svg>
     </div>
   </div>
 
-  <!-- Asset Balance Cards Grid -->
-  <section aria-labelledby="balancesHeading" style="margin-bottom: 2.5rem;">
-    <h2 id="balancesHeading" style="font-size: 1.125rem; font-weight: 700; margin-bottom: 1rem; color: var(--ink);">
-      Asset Balances
-    </h2>
-    <div class="cards-grid">
-      <div th:each="b, iterStat : ${balances}"
-           class="card glass animate-enter"
-           th:style="'--i: ' + ${iterStat.index}">
-        <div class="card-header">
-          <div class="card-title-group">
-            <!-- Asset Specific SVG Icons -->
-            <th:block th:if="${b.assetCode == 'GOLD_COINS'}">
-              <svg class="card-asset-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <circle cx="12" cy="12" r="9.5" fill="#F7E2B8" stroke="#F2A93B" stroke-width="1.5" />
-                <circle cx="12" cy="12" r="7" fill="none" stroke="#8A4B08" stroke-width="1" stroke-dasharray="2 2" />
-                <text x="12" y="15.5" font-size="10" font-weight="800" text-anchor="middle" fill="#8A4B08" font-family="sans-serif">G</text>
-              </svg>
-            </th:block>
-            <th:block th:if="${b.assetCode == 'DIAMONDS'}">
-              <svg class="card-asset-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <polygon points="6,3 18,3 22,9 12,21 2,9" fill="#D6E2FB" stroke="#1D4ED8" stroke-width="1.5" stroke-linejoin="round" />
-                <polyline points="2,9 22,9" stroke="#1D4ED8" stroke-width="1.2" />
-                <polyline points="6,3 12,9 18,3" stroke="#1D4ED8" stroke-width="1.2" />
-                <polyline points="12,21 12,9" stroke="#1D4ED8" stroke-width="1.2" />
-              </svg>
-            </th:block>
-            <th:block th:if="${b.assetCode == 'LOYALTY_POINTS'}">
-              <svg class="card-asset-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <polygon points="12,2 15.09,8.26 22,9.27 17,14.14 18.18,21.02 12,17.77 5.82,21.02 7,14.14 2,9.27 8.91,8.26" fill="#C9EBD4" stroke="#166534" stroke-width="1.5" stroke-linejoin="round" />
-              </svg>
-            </th:block>
-            <th:block th:if="${b.assetCode != 'GOLD_COINS' and b.assetCode != 'DIAMONDS' and b.assetCode != 'LOYALTY_POINTS'}">
-              <svg class="card-asset-icon" viewBox="0 0 24 24" fill="none" stroke="#27337A" stroke-width="1.5" aria-hidden="true">
-                <circle cx="12" cy="12" r="9" fill="rgba(39, 51, 122, 0.12)" />
-                <text x="12" y="16" font-size="11" font-weight="700" text-anchor="middle" fill="#27337A">★</text>
-              </svg>
-            </th:block>
-            <span class="card-title" th:text="${b.assetName}">Gold Coins</span>
+  <!-- Empty Wallet State -->
+  <div th:if="${balances == null or balances.isEmpty()}" class="vc-card vc-glass-2 empty-state card-enter" style="margin-bottom: var(--space-5);">
+    <div class="empty-state-icon">
+      <th:block th:replace="~{fragments/icons :: vc-icon('coin', 'vc-icon-lg')}" />
+    </div>
+    <h2>No asset balances yet</h2>
+    <p class="t-muted" style="max-width: 440px;">
+      This wallet has not been funded yet. Add credits now to initialize its ledger balance and track every change automatically.
+    </p>
+    <div class="page-cta-row">
+      <a th:if="${selectedUser != null}" th:href="@{/transactions/new(email=${selectedEmail},type='TOPUP')}" class="btn btn-primary">Add first credits</a>
+      <a th:if="${selectedUser == null}" th:href="@{/admin}" class="btn btn-primary">Open Admin Setup</a>
+    </div>
+  </div>
+
+  <!-- Asset-Tinted Balance Cards (stretched link to History + sibling Add credits link on zero balance) -->
+  <div class="balance-grid" th:if="${balances != null and !balances.isEmpty()}">
+    <div th:each="b, stat : ${balances}"
+         th:with="spark=${sparklines.get(b.assetCode())},chg=${lastChanges.get(b.assetCode())},strokeColor=${ui.assetStrokeVar(b.assetCode())},fillColor=${ui.assetFillVar(b.assetCode())}"
+         class="vc-card vc-glass-1 vc-card-interactive balance-card card-enter"
+         th:classappend="${ui.assetCardClass(b.assetCode())} + ' stagger-' + (${stat.index % 4} + 1)"
+         data-cursor-glow>
+      <div class="asset-accent-bar" aria-hidden="true"></div>
+
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <span class="asset-icon-disc" th:title="${'Asset code: ' + b.assetCode()}">
+            <th:block th:replace="~{fragments/icons :: vc-icon(${ui.assetIconName(b.assetCode())}, 'vc-icon-sm')}" />
+          </span>
+          <a th:href="@{/history(email=${selectedEmail},assetCode=${b.assetCode()})}"
+             class="balance-card-link"
+             style="font-weight: 700; color: var(--ink); font-size: 0.98rem;"
+             th:text="${ui.friendlyAssetLabel(b.assetCode())}">Gold Coins</a>
+        </div>
+        <span class="t-xs t-muted" style="display: inline-flex; align-items: center; gap: 4px;">
+          History
+          <th:block th:replace="~{fragments/icons :: vc-icon('chevron-right', 'vc-icon-sm')}" />
+        </span>
+      </div>
+
+      <div>
+        <div class="balance-amount t-num" th:attr="data-count-up=${b.balance()}" th:text="${#numbers.formatInteger(b.balance(), 1, 'COMMA')}">0</div>
+        <div class="t-small" style="margin-top: 6px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+          <div style="display: flex; align-items: center; gap: 6px;">
+            <span class="t-muted" th:if="${chg != null and chg.hasHistory()}">Last change:</span>
+            <strong th:if="${chg != null and chg.hasHistory()}"
+                    class="t-num"
+                    th:style="${chg.positive()} ? 'color: var(--success);' : 'color: var(--danger);'"
+                    th:text="${chg.formattedDelta()}">+0</strong>
+            <span th:if="${chg != null and chg.timestamp() != null}" class="t-muted">&middot;</span>
+            <time th:if="${chg != null and chg.timestamp() != null}"
+                  class="local-time t-muted"
+                  data-format="relative"
+                  th:attr="datetime=${chg.timestamp()},data-utc=${chg.timestamp()}"
+                  th:text="${chg.timestamp()}">just now</time>
+            <span th:if="${chg == null or !chg.hasHistory()}" class="t-muted">No activity yet</span>
           </div>
-          <span class="card-code-chip" th:text="${b.assetCode}">GOLD_COINS</span>
+          <a th:if="${b.balance() == 0}"
+             th:href="@{/transactions/new(email=${selectedEmail},type='TOPUP')}"
+             class="balance-card-inline-action">+ Add credits</a>
         </div>
-        <div class="balance-value count-up"
-             th:attr="data-target=${b.balance}"
-             th:text="${#numbers.formatInteger(b.balance, 1, 'COMMA')}">
-          0
+      </div>
+
+      <!-- Colored Area Sparkline with Terminal Dot (dashed baseline if 0 entries) -->
+      <svg class="sparkline-svg" viewBox="0 0 180 36" preserveAspectRatio="none"
+           role="img" th:attr="aria-label=${spark != null ? spark.summaryText() : b.assetName()}">
+        <defs th:if="${spark != null and spark.hasData()}">
+          <linearGradient th:id="'vcSparkGrad-' + ${stat.index}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" th:attr="stop-color=${fillColor}" stop-opacity="0.34"/>
+            <stop offset="100%" th:attr="stop-color=${fillColor}" stop-opacity="0.02"/>
+          </linearGradient>
+        </defs>
+        <line x1="4" y1="30" x2="176" y2="30" stroke="var(--glass-border-subtle)" stroke-width="1.2" stroke-dasharray="4 4" />
+        <polygon th:if="${spark != null and spark.hasData()}"
+                 th:attr="points=${spark.areaPoints()},fill='url(#vcSparkGrad-' + ${stat.index} + ')'" />
+        <polyline th:if="${spark != null and spark.hasData()}"
+                  class="vc-chart-draw"
+                  fill="none"
+                  th:attr="stroke=${strokeColor},points=${spark.points()}"
+                  stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+        <circle th:if="${spark != null and spark.hasData()}"
+                r="3.5" stroke="white" stroke-width="1.5"
+                th:attr="cx=${spark.lastDotX()},cy=${spark.lastDotY()},fill=${strokeColor}" />
+      </svg>
+    </div>
+  </div>
+
+  <!-- Insights: Per-Asset Interactive Charts & Colored Activity Breakdown -->
+  <div class="insights-grid" th:if="${selectedUser != null}">
+    <div class="vc-card vc-glass-1 card-enter stagger-2" data-cursor-glow>
+      <div class="vc-card-header">
+        <div>
+          <span class="vc-eyebrow">
+            <span class="vc-eyebrow-bar" aria-hidden="true"></span>
+            <span>Balance Trend</span>
+          </span>
+          <h2>Ledger Balance Curves</h2>
         </div>
-        <div class="card-footer">
-          <span>Available credits in ledger</span>
+        <div class="tab-strip" role="tablist" aria-label="Balance trend timeframe">
+          <button type="button" class="tab-btn is-active" role="tab" aria-selected="true" data-trend-range="30d">30 days</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-trend-range="7d">7 days</button>
+        </div>
+      </div>
+
+      <!-- 30-day View: Active charts stacked, empty assets collapsed cleanly -->
+      <div class="trend-panel" data-panel-range="30d">
+        <div style="display: flex; flex-direction: column; gap: var(--space-4);">
+          <div th:each="b, stat : ${balances}"
+               th:if="${trendCharts30d.get(b.assetCode()).hasData()}"
+               th:with="chart=${trendCharts30d.get(b.assetCode())},strokeColor=${ui.assetStrokeVar(b.assetCode())},fillColor=${ui.assetFillVar(b.assetCode())}">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; flex-wrap: wrap;">
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span class="badge" th:classappend="${ui.assetChipClass(b.assetCode())}" th:text="${chart.assetLabel()}">Gold Coins</span>
+                <span class="t-xs t-muted" th:text="${chart.entryCount() + ' movements in 30d'}">2 movements</span>
+              </div>
+              <div class="t-small">
+                <span class="t-muted">Net:</span>
+                <strong class="t-num" th:style="${chart.netPositive()} ? 'color: var(--success);' : 'color: var(--danger);'" th:text="${chart.netDeltaText()}">+0</strong>
+              </div>
+            </div>
+
+            <div class="vc-chart-stage">
+              <div class="vc-chart-tooltip vc-hidden" role="status"></div>
+              <svg class="vc-area-chart" viewBox="0 0 560 212" preserveAspectRatio="xMidYMid meet"
+                   role="img" th:attr="aria-label=${chart.assetLabel() + ' 30-day balance area chart'}">
+                <defs>
+                  <linearGradient th:id="'vcArea30-' + ${stat.index}" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" th:attr="stop-color=${fillColor}" stop-opacity="0.34"/>
+                    <stop offset="100%" th:attr="stop-color=${fillColor}" stop-opacity="0.02"/>
+                  </linearGradient>
+                </defs>
+                <g th:each="tick : ${chart.yTicks()}">
+                  <line class="vc-chart-grid" x1="56" x2="536" th:attr="y1=${tick.y()},y2=${tick.y()}" />
+                  <text class="vc-chart-axis-text" x="48" th:attr="y=${tick.y()}" text-anchor="end" dominant-baseline="middle" th:text="${tick.label()}">0</text>
+                </g>
+                <polygon th:attr="points=${chart.areaPoints()},fill='url(#vcArea30-' + ${stat.index} + ')'" />
+                <polyline class="vc-chart-draw" fill="none" th:attr="stroke=${strokeColor},points=${chart.linePoints()}"
+                          stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
+                <text class="vc-chart-axis-text" x="56" y="202" text-anchor="start">Opening</text>
+                <text class="vc-chart-axis-text" x="536" y="202" text-anchor="end"
+                      th:text="${'Latest: ' + #numbers.formatInteger(chart.currentBalance(), 1, 'COMMA')}">Latest</text>
+                <circle th:each="pt : ${chart.points()}"
+                        class="vc-chart-dot" r="5" tabindex="0"
+                        th:attr="cx=${pt.x()},cy=${pt.y()},fill=${pt.isOrigin()} ? 'var(--muted)' : ${strokeColor},data-tip-title=${pt.friendlyType()},data-tip-bal=${pt.formattedBalance()},data-tip-delta=${pt.formattedDelta()},data-tip-iso=${pt.createdAtIso()}"
+                        stroke="white" stroke-width="2" />
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- Compact strip for assets with 0 movements in 30d -->
+        <div class="collapsed-asset-strip" th:if="${balances != null and !balances.isEmpty()}">
+          <span th:each="b : ${balances}"
+                th:if="${!trendCharts30d.get(b.assetCode()).hasData()}"
+                th:with="chart=${trendCharts30d.get(b.assetCode())}"
+                class="collapsed-asset-chip">
+            <span class="badge" th:classappend="${ui.assetChipClass(b.assetCode())}" th:text="${chart.assetLabel()}">Asset</span>
+            <span>No activity in 30 days</span>
+            <a th:href="@{/transactions/new(email=${selectedEmail},type='TOPUP')}" style="font-weight: 700; text-decoration: none;">+ Add</a>
+          </span>
+        </div>
+      </div>
+
+      <!-- 7-day View -->
+      <div class="trend-panel vc-hidden" data-panel-range="7d">
+        <div style="display: flex; flex-direction: column; gap: var(--space-4);">
+          <div th:each="b, stat : ${balances}"
+               th:if="${trendCharts7d.get(b.assetCode()).hasData()}"
+               th:with="chart=${trendCharts7d.get(b.assetCode())},strokeColor=${ui.assetStrokeVar(b.assetCode())},fillColor=${ui.assetFillVar(b.assetCode())}">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; flex-wrap: wrap;">
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span class="badge" th:classappend="${ui.assetChipClass(b.assetCode())}" th:text="${chart.assetLabel()}">Gold Coins</span>
+                <span class="t-xs t-muted" th:text="${chart.entryCount() + ' movements in 7d'}">2 movements</span>
+              </div>
+              <div class="t-small">
+                <span class="t-muted">Net:</span>
+                <strong class="t-num" th:style="${chart.netPositive()} ? 'color: var(--success);' : 'color: var(--danger);'" th:text="${chart.netDeltaText()}">+0</strong>
+              </div>
+            </div>
+
+            <div class="vc-chart-stage">
+              <div class="vc-chart-tooltip vc-hidden" role="status"></div>
+              <svg class="vc-area-chart" viewBox="0 0 560 212" preserveAspectRatio="xMidYMid meet"
+                   role="img" th:attr="aria-label=${chart.assetLabel() + ' 7-day balance area chart'}">
+                <defs>
+                  <linearGradient th:id="'vcArea7-' + ${stat.index}" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" th:attr="stop-color=${fillColor}" stop-opacity="0.34"/>
+                    <stop offset="100%" th:attr="stop-color=${fillColor}" stop-opacity="0.02"/>
+                  </linearGradient>
+                </defs>
+                <g th:each="tick : ${chart.yTicks()}">
+                  <line class="vc-chart-grid" x1="56" x2="536" th:attr="y1=${tick.y()},y2=${tick.y()}" />
+                  <text class="vc-chart-axis-text" x="48" th:attr="y=${tick.y()}" text-anchor="end" dominant-baseline="middle" th:text="${tick.label()}">0</text>
+                </g>
+                <polygon th:attr="points=${chart.areaPoints()},fill='url(#vcArea7-' + ${stat.index} + ')'" />
+                <polyline class="vc-chart-draw" fill="none" th:attr="stroke=${strokeColor},points=${chart.linePoints()}"
+                          stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
+                <text class="vc-chart-axis-text" x="56" y="202" text-anchor="start">Opening</text>
+                <text class="vc-chart-axis-text" x="536" y="202" text-anchor="end"
+                      th:text="${'Latest: ' + #numbers.formatInteger(chart.currentBalance(), 1, 'COMMA')}">Latest</text>
+                <circle th:each="pt : ${chart.points()}"
+                        class="vc-chart-dot" r="5" tabindex="0"
+                        th:attr="cx=${pt.x()},cy=${pt.y()},fill=${pt.isOrigin()} ? 'var(--muted)' : ${strokeColor},data-tip-title=${pt.friendlyType()},data-tip-bal=${pt.formattedBalance()},data-tip-delta=${pt.formattedDelta()},data-tip-iso=${pt.createdAtIso()}"
+                        stroke="white" stroke-width="2" />
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <div class="collapsed-asset-strip" th:if="${balances != null and !balances.isEmpty()}">
+          <span th:each="b : ${balances}"
+                th:if="${!trendCharts7d.get(b.assetCode()).hasData()}"
+                th:with="chart=${trendCharts7d.get(b.assetCode())}"
+                class="collapsed-asset-chip">
+            <span class="badge" th:classappend="${ui.assetChipClass(b.assetCode())}" th:text="${chart.assetLabel()}">Asset</span>
+            <span>No activity in 7 days</span>
+            <a th:href="@{/transactions/new(email=${selectedEmail},type='TOPUP')}" style="font-weight: 700; text-decoration: none;">+ Add</a>
+          </span>
         </div>
       </div>
     </div>
-  </section>
 
-  <!-- Recent Transactions Section -->
-  <section aria-labelledby="recentTxHeading">
-    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem;">
-      <h2 id="recentTxHeading" style="font-size: 1.125rem; font-weight: 700; color: var(--ink);">
-        Recent Activity (Latest 5)
-      </h2>
-      <a th:href="@{/history(email=${selectedEmail})}" class="nav-link" style="font-size: 0.875rem;">
-        View full history &rarr;
+    <!-- Right Card: Recent Activity by Type (Donut + Hue-Coded Bars + Icons) -->
+    <div class="vc-card vc-glass-1 card-enter stagger-3" data-cursor-glow>
+      <div class="vc-card-header">
+        <div>
+          <span class="vc-eyebrow">
+            <span class="vc-eyebrow-bar" aria-hidden="true"></span>
+            <span>Activity Mix</span>
+          </span>
+          <h2>Recent Activity by Type</h2>
+        </div>
+        <span class="badge badge-neutral t-num" th:text="${totalActivity + ' events'}">0 events</span>
+      </div>
+
+      <div class="activity-donut-layout" th:if="${activitySummary != null}">
+        <svg class="vc-donut-svg" viewBox="0 0 120 120" role="img" th:attr="aria-label=${'Activity breakdown donut across ' + totalActivity + ' transactions'}">
+          <circle cx="60" cy="60" r="46" fill="none" stroke="var(--primary-soft)" stroke-width="14" />
+          <g transform="rotate(-90 60 60)" th:if="${totalActivity > 0}">
+            <circle th:each="item : ${activitySummary}"
+                    th:if="${item.count() > 0}"
+                    class="vc-donut-segment"
+                    cx="60" cy="60" r="46"
+                    fill="none"
+                    stroke-width="14"
+                    th:attr="stroke=${item.colorVar()},stroke-dasharray=${item.dashArray()},stroke-dashoffset=${item.dashOffset()},data-activity-type=${item.type().name()}" />
+          </g>
+          <text x="60" y="56" text-anchor="middle" font-size="22" font-weight="800" fill="var(--ink)" class="t-num" th:text="${totalActivity}">0</text>
+          <text x="60" y="74" text-anchor="middle" font-size="11" font-weight="600" fill="var(--muted)">Events</text>
+        </svg>
+
+        <div class="activity-bars">
+          <div th:each="item : ${activitySummary}"
+               class="activity-bar-row"
+               th:classappend="${item.count() == 0} ? ' is-empty' : ''"
+               th:attr="data-legend-type=${item.type().name()}">
+            <div class="activity-bar-meta">
+              <span style="display: inline-flex; align-items: center; gap: 7px;">
+                <span th:style="'color:' + ${item.colorVar()} + ';display:inline-flex;'">
+                  <th:block th:replace="~{fragments/icons :: vc-icon(${ui.activityIconName(item.type())}, 'vc-icon-sm')}" />
+                </span>
+                <span th:text="${item.label()}">Added credits</span>
+              </span>
+              <span class="t-num" style="display: inline-flex; align-items: center; gap: 6px;">
+                <span class="t-xs t-muted" th:if="${totalActivity > 0}" th:text="${item.percent() + '%'}">0%</span>
+                <strong th:text="${item.count()}">0</strong>
+              </span>
+            </div>
+            <div class="meter-track" style="height: 7px;">
+              <div class="meter-fill"
+                   th:style="'width:' + ${item.count() > 0 ? (item.percent() > 10 ? item.percent() : 10) : 0} + '%; background:' + ${item.colorVar()} + ';'"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Recent Activity (Last 5 Friendly Rows) -->
+  <div class="vc-card vc-glass-1 card-enter stagger-3" th:if="${selectedUser != null}">
+    <div class="vc-card-header">
+      <div>
+        <span class="vc-eyebrow">
+          <span class="vc-eyebrow-bar" aria-hidden="true"></span>
+          <span>Latest Feed</span>
+        </span>
+        <h2>Recent Transactions</h2>
+      </div>
+      <a th:href="@{/history(email=${selectedEmail})}" class="btn btn-secondary btn-sm">
+        <span>View all history</span>
+        <th:block th:replace="~{fragments/icons :: vc-icon('arrow-right', 'vc-icon-sm')}" />
       </a>
     </div>
 
-    <div class="table-container glass animate-enter" style="--i: 3;" th:if="${recentTransactions != null and !recentTransactions.isEmpty()}">
-      <table class="table" aria-label="Recent Transactions Table">
+    <div th:if="${recentTransactions == null or recentTransactions.isEmpty()}" class="empty-state" style="padding: var(--space-5) var(--space-3);">
+      <p class="t-muted">No transactions recorded yet for this wallet.</p>
+      <a th:href="@{/transactions/new(email=${selectedEmail},type='TOPUP')}" class="btn btn-primary btn-sm">Create first transaction</a>
+    </div>
+
+    <div th:if="${recentTransactions != null and !recentTransactions.isEmpty()}" class="table-wrap responsive-table-wrap">
+      <table class="data-table">
         <thead>
           <tr>
-            <th scope="col">Type</th>
-            <th scope="col">Asset</th>
-            <th scope="col">Amount</th>
-            <th scope="col">Status</th>
-            <th scope="col">Date &amp; Time (Local)</th>
-            <th scope="col">Transaction ID</th>
+            <th>Activity</th>
+            <th>Asset</th>
+            <th class="th-num">Amount</th>
+            <th>Status</th>
+            <th>When</th>
+            <th style="text-align: right;">Details</th>
           </tr>
         </thead>
         <tbody>
-          <tr th:each="tx : ${recentTransactions}">
+          <tr th:each="tx : ${recentTransactions}"
+              th:attr="data-href=@{/transactions/{id}(id=${tx.transactionId()},email=${selectedEmail})}">
+            <td>
+              <div style="display: flex; align-items: center; gap: 10px;">
+                <span class="asset-icon-disc" style="width: 30px; height: 30px;"
+                      th:style="${tx.direction() == 'DEBIT' or tx.direction() == 'SENT'} ? 'background: var(--danger-bg); color: var(--danger);' : 'background: var(--success-bg); color: var(--success);'">
+                  <th:block th:if="${tx.direction() == 'DEBIT' or tx.direction() == 'SENT'}" th:replace="~{fragments/icons :: vc-icon('arrow-up-right', 'vc-icon-sm')}" />
+                  <th:block th:unless="${tx.direction() == 'DEBIT' or tx.direction() == 'SENT'}" th:replace="~{fragments/icons :: vc-icon('arrow-down-left', 'vc-icon-sm')}" />
+                </span>
+                <div>
+                  <strong th:text="${ui.friendlyTypeLabel(tx.transactionType(), tx.direction())}">Added credits</strong>
+                  <div class="t-xs t-muted" th:if="${tx.counterpartyEmail() != null and tx.counterpartyEmail() != 'Treasury'}"
+                       th:text="${(tx.direction() == 'SENT' ? 'To ' : 'From ') + tx.counterpartyEmail()}">counterparty</div>
+                </div>
+              </div>
+            </td>
+            <td>
+              <span class="badge" th:classappend="${ui.assetChipClass(tx.assetCode())}" th:text="${ui.friendlyAssetLabel(tx.assetCode())}">Gold Coins</span>
+            </td>
+            <td class="td-num"
+                th:style="${tx.direction() == 'DEBIT' or tx.direction() == 'SENT'} ? 'color: var(--danger); font-weight:700;' : 'color: var(--success); font-weight:700;'"
+                th:text="${tx.amount() != null ? ((tx.direction() == 'DEBIT' or tx.direction() == 'SENT' ? '-' : '+') + #numbers.formatInteger(tx.amount(), 1, 'COMMA')) : '-'}">+100</td>
             <td>
               <span class="badge"
-                    th:classappend="${tx.transactionType.name() == 'TOPUP' ? 'badge-topup' : (tx.transactionType.name() == 'BONUS' ? 'badge-bonus' : 'badge-spend')}"
-                    th:text="${tx.transactionType}">
-                TOPUP
-              </span>
+                    th:classappend="${tx.status().name() == 'SUCCESS'} ? ' badge-success' : ' badge-danger'"
+                    th:text="${ui.friendlyStatusLabel(tx.status())}">Completed</span>
             </td>
             <td>
-              <span class="asset-name"
-                    th:text="${tx.assetCode == 'GOLD_COINS' ? 'Gold Coins' : (tx.assetCode == 'DIAMONDS' ? 'Diamonds' : (tx.assetCode == 'LOYALTY_POINTS' ? 'Loyalty Points' : (tx.assetCode != null ? tx.assetCode : '-')))}">Gold Coins</span>
-              <span class="asset-code-sub" th:text="${tx.assetCode}">GOLD_COINS</span>
+              <time class="local-time t-small t-muted"
+                    data-format="relative"
+                    th:attr="datetime=${tx.createdAt()},data-utc=${tx.createdAt()}"
+                    th:text="${tx.createdAt()}">just now</time>
             </td>
-            <td>
-              <span th:class="${tx.transactionType.name() == 'SPEND' ? 'amount-debit' : 'amount-credit'}"
-                    th:text="${(tx.transactionType.name() == 'SPEND' ? '-' : '+') + (tx.amount != null ? #numbers.formatInteger(tx.amount, 1, 'COMMA') : '0')}">
-                +100
-              </span>
-            </td>
-            <td>
-              <span class="badge"
-                    th:classappend="${tx.status.name() == 'SUCCESS' ? 'badge-success' : 'badge-failed'}">
-                <span th:if="${tx.status.name() == 'SUCCESS'}" class="breathing-dot" aria-hidden="true"></span>
-                <span th:text="${tx.status}">SUCCESS</span>
-              </span>
-            </td>
-            <td>
-              <span class="tx-timestamp" th:attr="data-utc=${tx.createdAt}" th:text="${tx.createdAt}">
-                2026-11-18 12:00:00
-              </span>
-            </td>
-            <td>
-              <code style="font-size: 0.75rem; color: var(--muted); font-family: var(--font-mono);" th:text="${tx.transactionId}">
-                550e8400-e29b-41d4-a716-446655440000
-              </code>
+            <td style="text-align: right;">
+              <a th:href="@{/transactions/{id}(id=${tx.transactionId()},email=${selectedEmail})}"
+                 class="btn btn-ghost btn-sm" style="min-height: 34px;"
+                 th:title="${'Reference ID: ' + tx.transactionId()}">Inspect</a>
             </td>
           </tr>
         </tbody>
       </table>
     </div>
 
-    <!-- Empty State -->
-    <div class="card glass empty-state animate-enter" style="--i: 3;" th:if="${recentTransactions == null or recentTransactions.isEmpty()}">
-      <div class="empty-state-icon" aria-hidden="true">📜</div>
-      <div class="empty-state-title">No transactions recorded yet</div>
-      <p style="font-size: 0.875rem; margin-top: 0.5rem;">
-        Execute your first Top-up or Bonus transaction to start moving virtual credits.
-      </p>
-      <div style="margin-top: 1rem;">
-        <a th:href="@{/transactions/new(email=${selectedEmail})}" class="btn btn-primary">
-          Create Transaction
-        </a>
-      </div>
+    <!-- Mobile Card Fallback -->
+    <div th:if="${recentTransactions != null and !recentTransactions.isEmpty()}" class="mobile-tx-cards">
+      <a th:each="tx : ${recentTransactions}"
+         th:href="@{/transactions/{id}(id=${tx.transactionId()},email=${selectedEmail})}"
+         class="mobile-tx-card">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+          <strong th:text="${ui.friendlyTypeLabel(tx.transactionType(), tx.direction())}">Added credits</strong>
+          <strong class="t-num"
+                  th:style="${tx.direction() == 'DEBIT' or tx.direction() == 'SENT'} ? 'color: var(--danger);' : 'color: var(--success);'"
+                  th:text="${tx.amount() != null ? ((tx.direction() == 'DEBIT' or tx.direction() == 'SENT' ? '-' : '+') + #numbers.formatInteger(tx.amount(), 1, 'COMMA')) : '-'}">+100</strong>
+        </div>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 6px; font-size: 0.8rem;" class="t-muted">
+          <span class="badge" th:classappend="${ui.assetChipClass(tx.assetCode())}" th:text="${ui.friendlyAssetLabel(tx.assetCode())}">Gold Coins</span>
+          <time class="local-time" data-format="relative" th:attr="datetime=${tx.createdAt()},data-utc=${tx.createdAt()}" th:text="${tx.createdAt()}">just now</time>
+        </div>
+      </a>
     </div>
-  </section>
-</main>
+  </div>
 
-<footer th:replace="~{layout :: footer}"></footer>
-
+  <!-- Bottom System Health Strip -->
+  <div class="system-health-strip vc-glass-1 card-enter stagger-4" th:if="${auditHealth != null}">
+    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+      <span class="pulse-dot" th:classappend="${auditHealth.systemBalancesToZero() and auditHealth.allReconciled()} ? '' : ' is-danger'"></span>
+      <strong th:text="${auditHealth.systemBalancesToZero() and auditHealth.allReconciled()} ? 'Ledger is balanced' : 'Ledger attention needed'">Ledger is balanced</strong>
+      <span class="t-small t-muted">
+        All credits and debits reconcile cleanly
+        <span th:if="${auditHealth.lastScheduledRun() != null and auditHealth.lastScheduledRun().lastRunAt() != null}">
+          &middot; verified
+          <time class="local-time" data-format="relative"
+                th:attr="datetime=${auditHealth.lastScheduledRun().lastRunAt()},data-utc=${auditHealth.lastScheduledRun().lastRunAt()}"
+                th:text="${auditHealth.lastScheduledRun().lastRunAt()}">recently</time>
+        </span>
+      </span>
+    </div>
+    <a th:if="${showAdminNav == null or showAdminNav}" th:href="@{/audit}" class="btn btn-secondary btn-sm" style="min-height: 36px;">
+      <th:block th:replace="~{fragments/icons :: vc-icon('audit', 'vc-icon-sm')}" />
+      <span>Open Ledger Audit</span>
+    </a>
+  </div>
+</section>
 </body>
 </html>

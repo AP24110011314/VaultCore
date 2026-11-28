@@ -7,7 +7,10 @@ import com.vaultcore.wallet.model.Account;
 import com.vaultcore.wallet.model.Asset;
 import com.vaultcore.wallet.model.User;
 import com.vaultcore.wallet.support.AbstractIntegrationTest;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,6 +31,9 @@ class UiControllerTest extends AbstractIntegrationTest {
 
     @Autowired
     private org.springframework.web.context.WebApplicationContext webApplicationContext;
+
+    @Autowired
+    private UiController uiController;
 
     private MockMvc mockMvc;
 
@@ -133,5 +139,106 @@ class UiControllerTest extends AbstractIntegrationTest {
                 .andExpect(content().string(containsString("Ledger Integrity")))
                 .andExpect(content().string(containsString("<meta name=\"color-scheme\" content=\"light\">")))
                 .andExpect(content().string(not(containsString("themeToggleBtn"))));
+    }
+
+    @Test
+    void transactionDetailAndTransferModeRenderSuccessfully() throws Exception {
+        User user = createFreshTestUser();
+        var tx = transactionService.processTransaction(new TransactionRequestDto(
+                TransactionType.TOPUP,
+                user.getEmail(),
+                "GOLD_COINS",
+                100L,
+                "ui-det-" + UUID.randomUUID()
+        ));
+
+        mockMvc.perform(get("/transactions/new").param("email", user.getEmail()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Transfer")))
+                .andExpect(content().string(containsString("receiverEmail")));
+
+        mockMvc.perform(get("/transactions/" + tx.response().transactionId()).param("email", user.getEmail()))
+                .andExpect(status().isOk())
+                .andExpect(view().name("transaction-detail"))
+                .andExpect(model().attributeExists("detail"))
+                .andExpect(content().string(containsString("Double-Entry Movement")))
+                .andExpect(content().string(containsString("Reverse Transaction")));
+
+        mockMvc.perform(get("/transactions/" + UUID.randomUUID()))
+                .andExpect(status().isNotFound())
+                .andExpect(view().name("error/404"));
+    }
+
+    @Test
+    void uiKitSemanticLandmarksAndXssEscapingHoldAcrossAllTemplates() throws Exception {
+        // Ensure no template ever uses unescaped th:utext
+        try (Stream<Path> paths = Files.walk(Path.of("src/main/resources/templates"))) {
+            for (Path p : paths.filter(f -> f.toString().endsWith(".html")).toList()) {
+                String tpl = Files.readString(p);
+                org.assertj.core.api.Assertions.assertThat(tpl)
+                        .as("Template %s must not contain th:utext", p)
+                        .doesNotContain("th:utext");
+            }
+        }
+
+        String xssPayload = "<script>alert(1)</script>";
+        String xssEmail = "xss-" + UUID.randomUUID() + "@example.com";
+        User xssUser = userRepository.save(new User(null, xssPayload, xssEmail));
+        Asset gold = assetRepository.findByCode("GOLD_COINS").orElseThrow();
+        accountRepository.save(new Account(null, xssUser, gold, AccountType.USER, 0L));
+        var tx = transactionService.processTransaction(new TransactionRequestDto(
+                TransactionType.TOPUP, xssEmail, "GOLD_COINS", 25L, "xss-" + UUID.randomUUID()));
+
+        for (String url : new String[]{
+                "/?email=" + xssEmail,
+                "/transactions/new?email=" + xssEmail,
+                "/history?email=" + xssEmail,
+                "/transactions/" + tx.response().transactionId() + "?email=" + xssEmail,
+                "/audit",
+                "/admin",
+                "/ui-kit"
+        }) {
+            mockMvc.perform(get(url))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(containsString("Skip to main content")))
+                    .andExpect(content().string(containsString("<main id=\"main-content\"")))
+                    .andExpect(content().string(not(containsString(xssPayload))));
+        }
+
+        // CSS bundles must resolve directly with 200 OK
+        for (String assetUrl : new String[]{
+                "/css/palettes.css", "/css/tokens.css", "/css/base.css", "/css/components.css", "/css/pages.css", "/css/vaultcore.css", "/js/vaultcore.js"
+        }) {
+            mockMvc.perform(get(assetUrl)).andExpect(status().isOk());
+        }
+    }
+
+    @Test
+    void paletteConfigurationRendersDataPaletteAndFallsBackToAurora() throws Exception {
+        try {
+            for (String p : new String[]{"aurora", "mint", "sunrise", "ocean"}) {
+                org.springframework.test.util.ReflectionTestUtils.setField(uiController, "configuredPalette", p);
+                mockMvc.perform(get("/"))
+                        .andExpect(status().isOk())
+                        .andExpect(content().string(containsString("data-palette=\"" + p + "\"")))
+                        .andExpect(content().string(containsString("<meta name=\"color-scheme\" content=\"light\">")));
+            }
+
+            org.springframework.test.util.ReflectionTestUtils.setField(uiController, "configuredPalette", "not-a-palette");
+            mockMvc.perform(get("/"))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(containsString("data-palette=\"aurora\"")));
+
+            // Dev /ui-kit accepts ?palette= preview while normal routes ignore it
+            org.springframework.test.util.ReflectionTestUtils.setField(uiController, "configuredPalette", "aurora");
+            mockMvc.perform(get("/").param("palette", "mint"))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(containsString("data-palette=\"aurora\"")));
+            mockMvc.perform(get("/ui-kit").param("palette", "mint"))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(containsString("data-palette=\"mint\"")));
+        } finally {
+            org.springframework.test.util.ReflectionTestUtils.setField(uiController, "configuredPalette", "aurora");
+        }
     }
 }

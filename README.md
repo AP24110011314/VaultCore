@@ -1,5 +1,7 @@
 # 🏦 VaultCore
 
+[![CI](https://github.com/Aman-Maddheshiya/VaultCore/actions/workflows/ci.yml/badge.svg)](https://github.com/Aman-Maddheshiya/VaultCore/actions/workflows/ci.yml)
+
 <p align="center">
   <img src="src/main/resources/static/img/vaultcore-logo.svg" alt="VaultCore Logo" width="280" />
 </p>
@@ -11,24 +13,35 @@
 ## 📌 Highlights
 
 - ⚖️ **Double-Entry Bookkeeping**: Every transaction creates balanced credit and debit ledger entries. The system always balances to zero (`∑ balances == 0`).
-- 🔒 **Deadlock-Free Row-Level Locking**: Pessimistic write locks (`SELECT ... FOR UPDATE`) acquired in strict ascending UUID order across all operations (`TOPUP`, `BONUS`, `SPEND`).
+- 🔄 **Transfers & Reversals**: Peer-to-peer user transfers (`TRANSFER`) with ascending-UUID locking, plus immutable compensating reversals (`REVERSAL`).
+- 🔒 **Deadlock-Free Row-Level Locking**: Pessimistic write locks (`SELECT ... FOR UPDATE`) acquired in strict ascending UUID order across all operations (`TOPUP`, `BONUS`, `SPEND`, `TRANSFER`, `REVERSAL`).
 - ⚡ **Strict Idempotency**: Fast-path cache lookup, lock-level recheck, and database unique constraints guarantee that duplicate requests return original results with HTTP `200 OK` without applying side-effects twice.
-- 🎨 **Server-Rendered Web UI**: Full-featured Thymeleaf UI with a soft-light glassmorphic theme, user switcher, real-time balance cards with count-up animations, transaction forms with client idempotency key generation, paginated history, and a live ledger audit dashboard.
-- 🚀 **Offline-First & CDN-Free**: All styles, icons, logos, and scripts are self-contained in the repository with zero external CDN or npm dependencies.
+- 📊 **Insights, Filters & CSV Export**: Balance history sparklines, filterable transaction history, formula-injection-safe CSV export, and transaction ledger drill-down.
+- 🛡️ **Operations, Migrations & Optional Security**: Flyway versioned migrations (`ddl-auto: validate`), Actuator health/metrics, `X-Request-Id` correlation, scheduled reconciliation, and optional Spring Security (`ADMIN` / `CLIENT`).
+- 🎨 **Vivid Glass v3 Web UI (`aurora | mint | sunrise | ocean`)**: Offline server-rendered Thymeleaf interface with four config-driven light palettes, vivid drifting backdrop blobs, per-asset colour identities, animated SVG hero/chart reveals, interactive Balance Trend area charts, Activity donut breakdown, guided 3-step transactions, command palette (`Cmd/Ctrl+K`), keyboard shortcuts, and mobile bottom bar.
+- 🚀 **Offline-First & CDN-Free**: All styles (`palettes.css`, `tokens.css`, `base.css`, `components.css`, `pages.css`), inline SVG icons, logos, and vanilla scripts are self-contained in the repository with zero external CDN or npm dependencies.
 - 🐳 **Production-Ready Docker**: Multi-stage lightweight Alpine build running under a non-root security profile (`appuser`).
-- 🧪 **100% Tested**: Comprehensive 55-test test suite covering unit math, integration flows, seeder idempotency, REST APIs, UI controllers, and 20-thread concurrency contention.
+- 🧪 **Tested Against H2 & PostgreSQL 16**: Automated H2 (`83` tests) and PostgreSQL 16 Testcontainers (`27` tests) suites covering ledger math, concurrency contention, idempotency, REST APIs, multi-palette rendering, XSS escaping, and reconciliation.
 
 ---
 
-## 📸 Web UI Preview
+## 📸 Web UI Preview (`aurora` Default & Palettes)
 
-| Dashboard (`/`) | New Transaction (`/transactions/new`) |
+| Dashboard (`/`) — `aurora` | Dashboard (`/`) — `mint` |
 |:---:|:---:|
-| [![Dashboard](Screenshot/Dashboard.png)](Screenshot/Dashboard.png)<br><sub>*Real-time asset balances, active user switcher, and recent activity log.*</sub> | [![New Transaction](Screenshot/New%20Transaction.png)](Screenshot/New%20Transaction.png)<br><sub>*Interactive execution form with client idempotency key generation.*</sub> |
+| [![Aurora Dashboard](Screenshot/Dashboard.png)](Screenshot/Dashboard.png)<br><sub>*Hero panel, per-asset tinted cards, interactive Balance Trend area chart, and hue-coded Activity donut.*</sub> | [![Mint Dashboard](Screenshot/Mint%20Dashboard.png)](Screenshot/Mint%20Dashboard.png)<br><sub>*Selectable config-driven `mint` palette (`VAULTCORE_UI_PALETTE=mint`).*</sub> |
 
-| History (`/history`) | Ledger Audit (`/audit`) |
+| Dashboard (`/`) — `sunrise` | Dashboard (`/`) — `ocean` |
 |:---:|:---:|
-| [![History](Screenshot/History.png)](Screenshot/History.png)<br><sub>*Paginated ledger audit log with status badges and transaction details.*</sub> | [![Ledger Audit](Screenshot/LadgerAudit.png)](Screenshot/LadgerAudit.png)<br><sub>*Real-time double-entry reconciliation verifying system balance (&sum; = 0).*</sub> |
+| [![Sunrise Dashboard](Screenshot/Sunrise%20Dashboard.png)](Screenshot/Sunrise%20Dashboard.png)<br><sub>*Warm apricot/coral Glass v3 theme (`VAULTCORE_UI_PALETTE=sunrise`).*</sub> | [![Ocean Dashboard](Screenshot/Ocean%20Dashboard.png)](Screenshot/Ocean%20Dashboard.png)<br><sub>*Cool azure/cyan Glass v3 theme (`VAULTCORE_UI_PALETTE=ocean`).*</sub> |
+
+| Guided Transaction (`/transactions/new`) | Transaction Detail (`/transactions/{id}`) |
+|:---:|:---:|
+| [![New Transaction](Screenshot/New%20Transaction.png)](Screenshot/New%20Transaction.png)<br><sub>*3-step transaction wizard with colourful choice cards and live before/after preview.*</sub> | [![Transaction Detail](Screenshot/Transaction%20Detail.png)](Screenshot/Transaction%20Detail.png)<br><sub>*Balanced double-entry movement diagram with glowing flow arrow and reversal support.*</sub> |
+
+| History (`/history`) | Ledger Audit (`/audit`) | Mobile View (`360px`) |
+|:---:|:---:|:---:|
+| [![History](Screenshot/History.png)](Screenshot/History.png)<br><sub>*URL-persisted filters, density toggle, Balance After column, CSV export, and zebra rows.*</sub> | [![Ledger Audit](Screenshot/LadgerAudit.png)](Screenshot/LadgerAudit.png)<br><sub>*Real-time zero-sum reconciliation with success glow banner and Treasury cards.*</sub> | [![Mobile Dashboard](Screenshot/Mobile%20Dashboard.png)](Screenshot/Mobile%20Dashboard.png)<br><sub>*Responsive 360px view with bottom tab bar and zero overflow.*</sub> |
 
 ---
 
@@ -72,10 +85,12 @@ docker compose up --build
 ```
 
 - **VaultCore Web UI**: `http://localhost:8080/`
-- **New Transaction Form**: `http://localhost:8080/transactions/new`
-- **Transaction History**: `http://localhost:8080/history`
+- **New Transaction / Transfer Form**: `http://localhost:8080/transactions/new`
+- **Transaction History & CSV Export**: `http://localhost:8080/history`
 - **Ledger Audit & Reconciliation**: `http://localhost:8080/audit`
+- **Admin Setup**: `http://localhost:8080/admin`
 - **Base REST API URL**: `http://localhost:8080/api/v1`
+- **Actuator Health & Metrics**: `http://localhost:8080/actuator/health`
 - **Interactive Swagger UI**: `http://localhost:8080/swagger-ui.html`
 - **OpenAPI 3.0 Spec**: `http://localhost:8080/v3/api-docs`
 
@@ -102,11 +117,14 @@ docker compose up --build
 
 ## 🧪 Running Tests
 
-The test suite runs entirely on an in-memory H2 database in PostgreSQL mode with row-locking support. Neither Docker nor a local PostgreSQL instance is needed.
+The default test suite runs on an in-memory H2 database in PostgreSQL compatibility mode (no Docker required). A dedicated Testcontainers suite verifies concurrency, Flyway migrations, and PostgreSQL 16 semantics against real PostgreSQL.
 
 ```bash
-# Run all 55 tests (Unit, Integration, Web, UI, Concurrency)
+# Run all H2 Unit, Integration, Web, UI, Security, and Concurrency tests
 ./gradlew test
+
+# Run PostgreSQL 16 Testcontainers suite (requires Docker; auto-skips if Docker is unavailable)
+./gradlew postgresTest
 
 # Run only UI tests
 ./gradlew test --tests '*UiControllerTest'
@@ -127,7 +145,17 @@ All environment variables come with defaults matching the Docker Compose setup:
 | `SPRING_DATASOURCE_URL` | `jdbc:postgresql://localhost:5432/vaultcore` | JDBC connection string |
 | `SPRING_DATASOURCE_USERNAME` | `postgres` | Database username |
 | `SPRING_DATASOURCE_PASSWORD` | `postgres` | Database password |
+| `SPRING_JPA_HIBERNATE_DDL_AUTO` | `validate` | Hibernate schema mode (`validate` with Flyway) |
+| `SPRING_FLYWAY_ENABLED` | `true` | Enables Flyway versioned schema migrations |
+| `SPRING_FLYWAY_BASELINE_ON_MIGRATE` | `false` | Set `true` once when upgrading an existing pre-Flyway database |
 | `VAULTCORE_SEED_ENABLED` | `true` | Enables or disables automatic reference data seeding on boot |
+| `VAULTCORE_MAX_REQUEST_BYTES` | `65536` | Maximum JSON API request body size in bytes (`413` above limit) |
+| `VAULTCORE_RECONCILIATION_ENABLED` | `true` | Enables scheduled read-only ledger reconciliation |
+| `VAULTCORE_RECONCILIATION_INTERVAL_MS` | `300000` | Delay between reconciliation runs in milliseconds (5 minutes) |
+| `VAULTCORE_SECURITY_ENABLED` | `false` | Enables Spring Security (`ADMIN` and `CLIENT` roles) |
+| `VAULTCORE_ADMIN_USERNAME` | `admin` | Admin username for form login / HTTP Basic when security is enabled |
+| `VAULTCORE_ADMIN_PASSWORD` | *(empty)* | Required when security is enabled; BCrypt-hashed in memory |
+| `VAULTCORE_CLIENT_API_KEY` | *(empty)* | Required when security is enabled; matched via `X-API-Key` header |
 
 ---
 
@@ -267,6 +295,25 @@ Populated on startup by `DataSeeder` through real ledger transactions:
 | **Gold Coins** | `GOLD_COINS` | *Treasury* | System | **-800** |
 | **Diamonds** | `DIAMONDS` | Aditi Singh & Priya Jha | User | **0** |
 | **Loyalty Points** | `LOYALTY_POINTS` | *Treasury* | System | **0** |
+
+---
+
+## 🎨 UI Palette Configuration
+
+VaultCore supports four vivid light-glass palettes via `vaultcore.ui.palette` (`VAULTCORE_UI_PALETTE`): `aurora` (default), `mint`, `sunrise`, and `ocean`.
+
+```bash
+VAULTCORE_UI_PALETTE=mint docker compose up --build
+```
+
+---
+
+## ⚠️ Known Limitations
+
+- **Single Treasury Row Serialization**: Every `TOPUP`, `BONUS`, `SPEND`, and Treasury-backed `REVERSAL` for an asset locks that asset's single `SYSTEM` account row (`SELECT ... FOR UPDATE`), serializing throughput per asset. Sharding the Treasury (`hash(user) % N`) is documented in [CONCURRENCY_AND_IDEMPOTENCY.md](docs/CONCURRENCY_AND_IDEMPOTENCY.md).
+- **Upgrading Pre-Flyway Databases**: Databases originally created with `spring.jpa.hibernate.ddl-auto=update` before Flyway was introduced must set `SPRING_FLYWAY_BASELINE_ON_MIGRATE=true` (with baseline version `1`) on the first startup so Flyway baselines `V1` and applies `V2+`.
+- **Optional Security Default**: `VAULTCORE_SECURITY_ENABLED` defaults to `false` for friction-free local testing. Set it to `true` with `VAULTCORE_ADMIN_PASSWORD` and `VAULTCORE_CLIENT_API_KEY` before exposing to untrusted networks.
+- **Browser UI Verification**: Live desktop (`1440px`) and mobile (`360px`) screenshots, reduced motion, fallback rendering, and overflow checks across all four palettes are recorded in [UI_VERIFICATION.md](docs/UI_VERIFICATION.md).
 
 ---
 

@@ -12,12 +12,37 @@ spring:
     driver-class-name: org.postgresql.Driver
 
   jpa:
+    open-in-view: false
     hibernate:
-      ddl-auto: update
+      ddl-auto: ${SPRING_JPA_HIBERNATE_DDL_AUTO:validate}
     show-sql: false
     properties:
       hibernate:
         format_sql: true
+
+  flyway:
+    enabled: ${SPRING_FLYWAY_ENABLED:true}
+    baseline-on-migrate: ${SPRING_FLYWAY_BASELINE_ON_MIGRATE:false}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: always
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
+
+logging:
+  pattern:
+    level: "%5p [requestId=%X{requestId:-none}]"
 
 springdoc:
   api-docs:
@@ -28,4 +53,18 @@ springdoc:
 
 vaultcore:
   seed:
-    enabled: ${VAULTCORE_SEED_ENABLED:${WALLET_SEED_ENABLED:true}}
+    enabled: ${VAULTCORE_SEED_ENABLED:true}
+  http:
+    max-request-bytes: ${VAULTCORE_MAX_REQUEST_BYTES:65536}
+  reconciliation:
+    enabled: ${VAULTCORE_RECONCILIATION_ENABLED:true}
+    initial-delay-ms: ${VAULTCORE_RECONCILIATION_INITIAL_DELAY_MS:10000}
+    fixed-delay-ms: ${VAULTCORE_RECONCILIATION_INTERVAL_MS:300000}
+  security:
+    enabled: ${VAULTCORE_SECURITY_ENABLED:false}
+    admin-username: ${VAULTCORE_ADMIN_USERNAME:admin}
+    admin-password: ${VAULTCORE_ADMIN_PASSWORD:}
+    client-api-key: ${VAULTCORE_CLIENT_API_KEY:}
+  ui:
+    kit-enabled: ${VAULTCORE_UI_KIT_ENABLED:true}
+    palette: ${VAULTCORE_UI_PALETTE:aurora}

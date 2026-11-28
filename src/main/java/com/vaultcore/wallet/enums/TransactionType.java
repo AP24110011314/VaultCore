@@ -1,5 +1,5 @@
 package com.vaultcore.wallet.enums;
 
 public enum TransactionType {
-    TOPUP, BONUS, SPEND
+    TOPUP, BONUS, SPEND, TRANSFER, REVERSAL
 }

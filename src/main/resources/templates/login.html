@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: layout(~{::title}, ~{::section})}">
+<head>
+  <title>Sign In - VaultCore</title>
+</head>
+<body>
+<section class="center-card-shell">
+  <div class="vc-card vc-glass-2 card-enter">
+    <div class="vc-card-header" style="margin-bottom: var(--space-3);">
+      <div>
+        <h1>VaultCore Sign In</h1>
+        <p class="t-small t-muted" style="margin-top: 4px;">Enter your administrator credentials to unlock protected ledger actions.</p>
+      </div>
+      <span class="empty-state-icon" style="width: 40px; height: 40px;">
+        <th:block th:replace="~{fragments/icons :: vc-icon('lock', 'vc-icon')}" />
+      </span>
+    </div>
+
+    <div th:if="${param.error}" class="vc-banner vc-banner-danger" role="alert">
+      <span>Those credentials were not recognized. Please check your username and password.</span>
+    </div>
+    <div th:if="${param.logout}" class="vc-banner vc-banner-success" role="status">
+      <span>You have signed out safely.</span>
+    </div>
+
+    <form th:action="@{/login}" method="post" novalidate>
+      <div class="form-field">
+        <label class="form-label" for="username">Username</label>
+        <input id="username" name="username" type="text" class="vc-input" required autocomplete="username" autofocus />
+      </div>
+      <div class="form-field">
+        <label class="form-label" for="password">Password</label>
+        <input id="password" name="password" type="password" class="vc-input" required autocomplete="current-password" />
+      </div>
+      <button type="submit" class="btn btn-primary" style="width: 100%; justify-content: center;">
+        Sign In
+      </button>
+    </form>
+  </div>
+</section>
+</body>
+</html>

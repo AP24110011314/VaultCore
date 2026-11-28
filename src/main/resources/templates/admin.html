@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: layout(~{::title}, ~{::section})}">
+<head>
+  <title>Admin Setup - VaultCore</title>
+</head>
+<body>
+<section>
+  <div class="page-head">
+    <div>
+      <span class="vc-eyebrow">
+        <span class="vc-eyebrow-bar" aria-hidden="true"></span>
+        <span>Administration</span>
+      </span>
+      <h1>Admin Setup</h1>
+      <p class="page-head-sub">Create users, register new asset types, and initialize user wallets with matching Treasury reserves.</p>
+    </div>
+    <a th:href="@{/}" class="btn btn-secondary btn-sm">Back to Dashboard</a>
+  </div>
+
+  <!-- Setup Forms -->
+  <div class="admin-grid">
+    <!-- Create User -->
+    <div class="vc-card vc-glass-2 card-enter">
+      <div class="vc-card-header">
+        <div>
+          <h2>Create User</h2>
+          <p class="t-small t-muted">Register a customer wallet owner by email.</p>
+        </div>
+        <span class="empty-state-icon" style="width: 36px; height: 36px;">
+          <th:block th:replace="~{fragments/icons :: vc-icon('user', 'vc-icon-sm')}" />
+        </span>
+      </div>
+      <form id="adminUserForm">
+        <div class="form-field">
+          <label class="form-label" for="adminUserName">Full name</label>
+          <input id="adminUserName" name="name" type="text" class="vc-input" placeholder="e.g. Rohan Mehta" required />
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="adminUserEmail">Email address</label>
+          <input id="adminUserEmail" name="email" type="email" class="vc-input" placeholder="rohan@example.com" required />
+        </div>
+        <div id="adminUserResult" class="vc-hidden" role="status"></div>
+        <button type="submit" class="btn btn-primary" style="width: 100%; justify-content: center;">Create user</button>
+      </form>
+    </div>
+
+    <!-- Create Asset -->
+    <div class="vc-card vc-glass-2 card-enter stagger-1">
+      <div class="vc-card-header">
+        <div>
+          <h2>Register Asset</h2>
+          <p class="t-small t-muted">Add a new credit type and auto-provision its Treasury account.</p>
+        </div>
+        <span class="empty-state-icon" style="width: 36px; height: 36px;">
+          <th:block th:replace="~{fragments/icons :: vc-icon('coin', 'vc-icon-sm')}" />
+        </span>
+      </div>
+      <form id="adminAssetForm">
+        <div class="form-field">
+          <label class="form-label" for="adminAssetCode">Asset code</label>
+          <input id="adminAssetCode" name="code" type="text" class="vc-input t-num" placeholder="e.g. SILVER_COINS" required />
+          <span class="form-hint">Uppercase letters and underscores only.</span>
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="adminAssetName">Display name</label>
+          <input id="adminAssetName" name="name" type="text" class="vc-input" placeholder="e.g. Silver Coins" required />
+        </div>
+        <div id="adminAssetResult" class="vc-hidden" role="status"></div>
+        <button type="submit" class="btn btn-primary" style="width: 100%; justify-content: center;">Register asset</button>
+      </form>
+    </div>
+
+    <!-- Provision Account -->
+    <div class="vc-card vc-glass-2 card-enter stagger-2">
+      <div class="vc-card-header">
+        <div>
+          <h2>Initialize Wallet</h2>
+          <p class="t-small t-muted">Open a zero-balance account for an existing user &amp; asset.</p>
+        </div>
+        <span class="empty-state-icon" style="width: 36px; height: 36px;">
+          <th:block th:replace="~{fragments/icons :: vc-icon('plus', 'vc-icon-sm')}" />
+        </span>
+      </div>
+      <form id="adminAccountForm">
+        <div class="form-field">
+          <label class="form-label" for="adminAccountEmail">User email</label>
+          <select id="adminAccountEmail" name="email" class="vc-select" required>
+            <option th:each="u : ${users}" th:value="${u.email()}" th:text="${u.name() + ' (' + u.email() + ')'}">User</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="adminAccountAsset">Asset</label>
+          <select id="adminAccountAsset" name="assetCode" class="vc-select" required>
+            <option th:each="a : ${assets}" th:value="${a.code()}" th:text="${ui.friendlyAssetLabel(a.code())}">Asset</option>
+          </select>
+        </div>
+        <div id="adminAccountResult" class="vc-hidden" role="status"></div>
+        <button type="submit" class="btn btn-primary" style="width: 100%; justify-content: center;">Initialize account</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Existing Users & Assets Reference Lists -->
+  <div class="insights-grid" style="grid-template-columns: 1.2fr 1fr;">
+    <div class="vc-card vc-glass-1 card-enter stagger-2">
+      <div class="vc-card-header">
+        <h2>Existing Users</h2>
+        <span class="badge badge-neutral t-num" th:text="${users.size() + ' users'}">0 users</span>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Email</th>
+              <th style="text-align: right;">Inspect</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="u : ${users}">
+              <td><strong th:text="${u.name()}">Name</strong></td>
+              <td class="t-small t-muted" th:text="${u.email()}">email</td>
+              <td style="text-align: right;">
+                <a th:href="@{/(email=${u.email()})}" class="btn btn-ghost btn-sm">Dashboard</a>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="vc-card vc-glass-1 card-enter stagger-3">
+      <div class="vc-card-header">
+        <h2>Supported Assets</h2>
+        <span class="badge badge-neutral t-num" th:text="${assets.size() + ' assets'}">0 assets</span>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Display Name</th>
+              <th>Asset Code</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="a : ${assets}">
+              <td>
+                <div style="display: flex; align-items: center; gap: 10px;">
+                  <span class="asset-icon-disc" style="width: 30px; height: 30px;" th:classappend="'asset-disc-' + ${ui.assetThemeKey(a.code())}">
+                    <th:block th:replace="~{fragments/icons :: vc-icon(${ui.assetIconName(a.code())}, 'vc-icon-sm')}" />
+                  </span>
+                  <strong th:text="${a.name()}">Gold Coins</strong>
+                </div>
+              </td>
+              <td><code class="t-num t-small" th:text="${a.code()}">GOLD_COINS</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+</body>
+</html>

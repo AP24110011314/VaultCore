@@ -1,126 +1,274 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" lang="en">
-<head th:replace="~{layout :: htmlhead('New Transaction')}"></head>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: layout(~{::title}, ~{::section})}">
+<head>
+  <title>Execute Transaction - VaultCore</title>
+</head>
 <body>
-
-<header th:replace="~{layout :: header('new-transaction')}"></header>
-
-<main id="main" class="main-content">
-  <div class="page-header">
+<section class="tx-wizard-shell">
+  <div class="page-head">
     <div>
-      <h1 class="page-title">Execute Transaction</h1>
-      <p class="page-subtitle">
-        Perform double-entry ledger transactions with zero lost updates and strict idempotency.
-      </p>
+      <span class="vc-eyebrow">
+        <span class="vc-eyebrow-bar" aria-hidden="true"></span>
+        <span>Execute Transaction</span>
+      </span>
+      <h1>Move or add credits</h1>
+      <p class="page-head-sub">Follow three guided steps with a live balance preview before anything is posted.</p>
+    </div>
+    <a th:href="@{/(email=${selectedEmail})}" class="btn btn-secondary btn-sm">Back to Dashboard</a>
+  </div>
+
+  <!-- 3-Step Indicator -->
+  <div class="stepper" role="region" aria-label="Transaction progress">
+    <div class="step-pill is-active" id="stepPill1">
+      <span class="step-pill-num">1</span>
+      <span>Choose action</span>
+    </div>
+    <div class="step-pill" id="stepPill2">
+      <span class="step-pill-num">2</span>
+      <span>Details &amp; preview</span>
+    </div>
+    <div class="step-pill" id="stepPill3">
+      <span class="step-pill-num">3</span>
+      <span>Review &amp; confirm</span>
     </div>
   </div>
 
-  <div class="form-card glass animate-enter" style="--i: 1;">
-    <!-- ARIA Live Outcome Alert (201 Created / 200 Replay / 400 Insufficient Balance / 404 / Network) -->
-    <div id="outcomeAlert" class="alert" role="alert" aria-live="polite" style="display: none;"></div>
-
+  <!-- Interactive Guided Form Card -->
+  <div id="txWizardCard" class="vc-card vc-glass-2 card-enter">
     <form id="transactionForm" novalidate>
-      <!-- Hidden Idempotency Key managed by vaultcore.js -->
-      <input type="hidden" id="idempotencyKey" name="idempotencyKey" value="" />
+      <!-- STEP 1: Choose Action -->
+      <div id="wizardStep1" class="wizard-step">
+        <h2 style="margin-bottom: 6px;">What would you like to do?</h2>
+        <p class="t-small t-muted" style="margin-bottom: var(--space-4);">Pick an action below. You can change it anytime before confirming.</p>
 
-      <!-- Transaction Type Segmented Control -->
-      <div class="form-group">
-        <label class="form-label">Transaction Type <span style="color:var(--danger);">*</span></label>
-        <div class="segmented-control" role="radiogroup" aria-label="Transaction Type">
-          <div class="segmented-option">
-            <input type="radio" id="typeTopup" name="type" value="TOPUP" checked>
-            <label for="typeTopup" class="segmented-label">TOPUP (Credit)</label>
+        <!-- Accessible segmented control radios preserved & synced with cards -->
+        <div class="segmented-control action-choice-grid" role="radiogroup" aria-label="Transaction action" style="background: transparent; border: none; padding: 0;">
+          <div>
+            <input type="radio" name="txType" id="typeTopup" value="TOPUP" th:checked="${presetType == 'TOPUP' or presetType == null}" />
+            <label for="typeTopup" class="action-choice-card" style="width: 100%; align-items: flex-start; text-align: left;">
+              <span class="badge badge-success">
+                <th:block th:replace="~{fragments/icons :: vc-icon('plus', 'vc-icon-sm')}" />
+                Add credits
+              </span>
+              <span class="t-small" style="font-weight: 500; color: inherit;">Top up a user wallet directly from the platform Treasury.</span>
+            </label>
           </div>
-          <div class="segmented-option">
-            <input type="radio" id="typeBonus" name="type" value="BONUS">
-            <label for="typeBonus" class="segmented-label">BONUS (Grant)</label>
+
+          <div>
+            <input type="radio" name="txType" id="typeBonus" value="BONUS" th:checked="${presetType == 'BONUS'}" />
+            <label for="typeBonus" class="action-choice-card" style="width: 100%; align-items: flex-start; text-align: left;">
+              <span class="badge badge-amber">
+                <th:block th:replace="~{fragments/icons :: vc-icon('bonus', 'vc-icon-sm')}" />
+                Bonus grant
+              </span>
+              <span class="t-small" style="font-weight: 500; color: inherit;">Award promotional or loyalty credits from Treasury.</span>
+            </label>
           </div>
-          <div class="segmented-option">
-            <input type="radio" id="typeSpend" name="type" value="SPEND">
-            <label for="typeSpend" class="segmented-label">SPEND (Debit)</label>
+
+          <div>
+            <input type="radio" name="txType" id="typeSpend" value="SPEND" th:checked="${presetType == 'SPEND'}" />
+            <label for="typeSpend" class="action-choice-card" style="width: 100%; align-items: flex-start; text-align: left;">
+              <span class="badge badge-danger">
+                <th:block th:replace="~{fragments/icons :: vc-icon('minus', 'vc-icon-sm')}" />
+                Use credits
+              </span>
+              <span class="t-small" style="font-weight: 500; color: inherit;">Redeem or spend available credits from a wallet safely.</span>
+            </label>
+          </div>
+
+          <div>
+            <input type="radio" name="txType" id="typeTransfer" value="TRANSFER" th:checked="${presetType == 'TRANSFER'}" />
+            <label for="typeTransfer" class="action-choice-card" style="width: 100%; align-items: flex-start; text-align: left;">
+              <span class="badge badge-info">
+                <th:block th:replace="~{fragments/icons :: vc-icon('transfer', 'vc-icon-sm')}" />
+                Transfer
+              </span>
+              <span class="t-small" style="font-weight: 500; color: inherit;">Send credits directly from one user wallet to another.</span>
+            </label>
           </div>
         </div>
-        <div id="transactionTypeError" class="form-error-inline" aria-live="polite"></div>
-        <p class="form-help">TOPUP &amp; BONUS credit the user from Treasury; SPEND debits the user and requires sufficient balance.</p>
-      </div>
 
-      <!-- User Selection -->
-      <div class="form-group">
-        <label for="userEmail" class="form-label">User Account <span style="color:var(--danger);">*</span></label>
-        <select id="userEmail" name="email" class="form-control" required>
-          <option value="" disabled>-- Select Target User --</option>
-          <option th:each="u : ${users}"
-                  th:value="${u.email}"
-                  th:text="${u.name + ' (' + u.email + ')'}"
-                  th:selected="${u.email == selectedEmail}">
-            Aditi Singh (aditisingh@gmail.com)
-          </option>
-        </select>
-        <div id="userEmailError" class="form-error-inline" aria-live="polite"></div>
-      </div>
-
-      <!-- Asset Code -->
-      <div class="form-group">
-        <label for="assetCode" class="form-label">Asset Currency <span style="color:var(--danger);">*</span></label>
-        <select id="assetCode" name="assetCode" class="form-control" required>
-          <option value="" disabled>-- Select Asset --</option>
-          <option th:each="a : ${assets}"
-                  th:value="${a.code}"
-                  th:text="${a.name + ' (' + a.code + ')'}"
-                  th:selected="${a.code == 'GOLD_COINS'}">
-            Gold Coins (GOLD_COINS)
-          </option>
-        </select>
-        <div id="assetCodeError" class="form-error-inline" aria-live="polite"></div>
-      </div>
-
-      <!-- Amount -->
-      <div class="form-group">
-        <label for="amount" class="form-label">Amount <span style="color:var(--danger);">*</span></label>
-        <input type="number"
-               id="amount"
-               name="amount"
-               class="form-control"
-               min="1"
-               step="1"
-               placeholder="Enter whole amount (e.g. 100)"
-               required />
-        <div id="amountError" class="form-error-inline" aria-live="polite"></div>
-        <p class="form-help">Whole units only. Virtual currency is indivisible.</p>
-      </div>
-
-      <!-- Idempotency Key Status & Info -->
-      <div class="form-group glass" style="padding: 1rem; border-radius: 12px; margin-bottom: 1.5rem;">
-        <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap;">
-          <div>
-            <span style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; color: var(--muted); letter-spacing: 0.04em;">
-              Active Idempotency Key:
-            </span>
-            <br />
-            <code id="keyDisplay" style="font-size: 0.8125rem; font-family: var(--font-mono); color: var(--amber-text); word-break: break-all; font-weight: 700;">
-              generating...
-            </code>
-          </div>
-          <button type="button" id="regenerateKeyBtn" class="btn btn-secondary" style="font-size: 0.75rem; min-height: 32px; padding: 0.3rem 0.75rem;">
-            New Key
+        <div style="display: flex; justify-content: flex-end; margin-top: var(--space-5);">
+          <button type="button" id="step1NextBtn" class="btn btn-primary">
+            <span>Continue to details</span>
+            <th:block th:replace="~{fragments/icons :: vc-icon('arrow-right', 'vc-icon-sm')}" />
           </button>
         </div>
-        <p class="form-help" style="margin-top: 0.5rem;">
-          Protected against network timeouts. If a network interruption occurs, the client reuses this exact key so no duplicate charge is applied.
-        </p>
       </div>
 
-      <!-- Submit Button -->
-      <div style="margin-top: 1.75rem;">
-        <button type="submit" id="submitTxBtn" class="btn btn-primary btn-block">
-          Submit Transaction
-        </button>
+      <!-- STEP 2: Details & Live Balance Preview -->
+      <div id="wizardStep2" class="wizard-step vc-hidden">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-4); flex-wrap: wrap; gap: 8px;">
+          <div>
+            <h2>Enter wallet &amp; amount</h2>
+            <p class="t-small t-muted">Preview your exact post-transaction balance below.</p>
+          </div>
+          <span class="badge badge-neutral" id="step2ActionBadge">Add credits</span>
+        </div>
+
+        <div class="form-field">
+          <label class="form-label" for="userEmail" id="userEmailLabel">Wallet owner</label>
+          <select id="userEmail" name="userEmail" class="vc-select" required aria-describedby="userEmailError">
+            <option th:each="u : ${users}"
+                    th:value="${u.email()}"
+                    th:text="${u.name() + ' (' + u.email() + ')'}"
+                    th:selected="${u.email() == selectedEmail}">User</option>
+          </select>
+          <div id="userEmailError" class="field-error" role="alert"></div>
+        </div>
+
+        <div class="form-field vc-hidden" id="receiverFieldGroup">
+          <label class="form-label" for="receiverEmail">Recipient wallet</label>
+          <select id="receiverEmail" name="receiverEmail" class="vc-select" aria-describedby="receiverEmailError">
+            <option value="">Select recipient wallet...</option>
+            <option th:each="u : ${users}"
+                    th:value="${u.email()}"
+                    th:text="${u.name() + ' (' + u.email() + ')'}"
+                    th:disabled="${u.email() == selectedEmail}">Recipient</option>
+          </select>
+          <div id="receiverEmailError" class="field-error" role="alert"></div>
+        </div>
+
+        <!-- Asset Picker (visual cards + hidden select for form continuity) -->
+        <div class="form-field">
+          <label class="form-label" for="assetCode">Asset</label>
+          <select id="assetCode" name="assetCode" class="sr-only" tabindex="-1" aria-hidden="true">
+            <option th:each="a : ${assets}" th:value="${a.code()}" th:text="${a.name()}"
+                    th:selected="${a.code() == defaultAssetCode}">Asset</option>
+          </select>
+          <div class="asset-choice-grid" id="assetChoiceCards" role="group" aria-label="Choose asset">
+            <button type="button"
+                    th:each="a : ${assets}"
+                    class="asset-choice-pill"
+                    th:classappend="${ui.assetCardClass(a.code())} + (${a.code() == defaultAssetCode} ? ' is-selected' : '')"
+                    th:attr="data-asset-code=${a.code()},data-asset-balance=${balanceMap.getOrDefault(a.code(), 0L)},aria-pressed=${a.code() == defaultAssetCode}">
+              <span style="display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%;">
+                <strong th:text="${ui.friendlyAssetLabel(a.code())}">Gold Coins</strong>
+                <span class="asset-icon-disc" style="width: 28px; height: 28px;">
+                  <th:block th:replace="~{fragments/icons :: vc-icon(${ui.assetIconName(a.code())}, 'vc-icon-sm')}" />
+                </span>
+              </span>
+              <span class="t-xs t-muted">
+                Available: <strong class="t-num" th:attr="data-balance-label=${a.code()}" th:text="${#numbers.formatInteger(balanceMap.getOrDefault(a.code(), 0L), 1, 'COMMA')}">0</strong>
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Amount Stepper + Quick Chips -->
+        <div class="form-field">
+          <label class="form-label" for="amount">Amount</label>
+          <div class="amount-stepper-row">
+            <button type="button" id="amountMinusBtn" class="stepper-btn" aria-label="Decrease amount by 10">-10</button>
+            <input id="amount" name="amount" type="number" min="1" step="1" value="50" class="vc-input t-num" required aria-describedby="amountError" />
+            <button type="button" id="amountPlusBtn" class="stepper-btn" aria-label="Increase amount by 10">+10</button>
+          </div>
+          <div class="chip-group">
+            <button type="button" class="chip" data-add-amount="10">+10</button>
+            <button type="button" class="chip" data-add-amount="50">+50</button>
+            <button type="button" class="chip" data-add-amount="100">+100</button>
+            <button type="button" class="chip vc-hidden" id="maxAmountChip">Use full balance</button>
+          </div>
+          <div id="amountError" class="field-error" role="alert"></div>
+        </div>
+
+        <!-- Live Balance Preview -->
+        <div class="balance-preview-box" id="balancePreviewBox" aria-live="polite">
+          <div>
+            <div class="t-xs t-muted" style="text-transform: uppercase; font-weight: 700;">Balance preview</div>
+            <div style="display: flex; align-items: center; gap: 10px; margin-top: 2px; flex-wrap: wrap;">
+              <span class="t-num" style="font-weight: 700;" id="previewBefore">0</span>
+              <th:block th:replace="~{fragments/icons :: vc-icon('arrow-right', 'vc-icon-sm')}" />
+              <strong class="t-num" style="font-size: 1.1rem;" id="previewAfter">0</strong>
+            </div>
+          </div>
+          <span class="badge badge-info" id="previewDeltaBadge">+50</span>
+        </div>
+
+        <!-- Hidden Advanced Idempotency Key Disclosure -->
+        <details class="vc-details" style="margin-top: var(--space-4);">
+          <summary>
+            <span>Advanced: Safe replay key (optional)</span>
+            <th:block th:replace="~{fragments/icons :: vc-icon('chevron-down', 'vc-icon-sm')}" />
+          </summary>
+          <div style="margin-top: var(--space-3); display: flex; flex-direction: column; gap: 8px;">
+            <p class="t-xs t-muted">This unique key ensures retrying the exact same request never creates a duplicate ledger entry.</p>
+            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+              <label for="idempotencyKey" class="sr-only">Safe replay key</label>
+              <input id="idempotencyKey" name="idempotencyKey" type="text" class="vc-input t-num vc-select-sm" style="flex: 1; min-width: 200px;" maxlength="100" />
+              <button type="button" id="copyIdempotencyBtn" class="btn btn-secondary btn-sm">Copy</button>
+              <button type="button" id="regenerateKeyBtn" class="btn btn-ghost btn-sm">New key</button>
+            </div>
+          </div>
+        </details>
+
+        <div style="display: flex; justify-content: space-between; gap: var(--space-3); margin-top: var(--space-5); flex-wrap: wrap;">
+          <button type="button" id="step2BackBtn" class="btn btn-secondary">Back</button>
+          <button type="button" id="step2NextBtn" class="btn btn-primary">
+            <span>Review transaction</span>
+            <th:block th:replace="~{fragments/icons :: vc-icon('arrow-right', 'vc-icon-sm')}" />
+          </button>
+        </div>
+      </div>
+
+      <!-- STEP 3: Review & Confirm -->
+      <div id="wizardStep3" class="wizard-step vc-hidden">
+        <h2 style="margin-bottom: 6px;">Review &amp; confirm</h2>
+        <p class="t-small t-muted" style="margin-bottom: var(--space-4);">Confirm the details below. Every movement is recorded atomically in the double-entry ledger.</p>
+
+        <div class="meta-kv-grid" style="margin-bottom: var(--space-4);">
+          <div class="meta-kv-item">
+            <div class="t-xs t-muted">Action</div>
+            <strong id="reviewActionLabel">Add credits</strong>
+          </div>
+          <div class="meta-kv-item">
+            <div class="t-xs t-muted" id="reviewPrimaryWalletLabel">Wallet</div>
+            <strong id="reviewSenderEmail">user</strong>
+          </div>
+          <div class="meta-kv-item vc-hidden" id="reviewReceiverRow">
+            <div class="t-xs t-muted">Recipient</div>
+            <strong id="reviewReceiverEmail">recipient</strong>
+          </div>
+          <div class="meta-kv-item">
+            <div class="t-xs t-muted">Amount &amp; Asset</div>
+            <strong id="reviewAmountAsset" class="t-num">50 Gold Coins</strong>
+          </div>
+          <div class="meta-kv-item">
+            <div class="t-xs t-muted">Balance after</div>
+            <strong id="reviewBalanceAfter" class="t-num">550</strong>
+          </div>
+        </div>
+
+        <div style="display: flex; justify-content: space-between; gap: var(--space-3); margin-top: var(--space-5); flex-wrap: wrap;">
+          <button type="button" id="step3BackBtn" class="btn btn-secondary">Edit details</button>
+          <button type="submit" id="submitTxBtn" class="btn btn-primary">
+            <span>Confirm &amp; submit</span>
+          </button>
+        </div>
       </div>
     </form>
   </div>
-</main>
 
-<footer th:replace="~{layout :: footer}"></footer>
+  <!-- Rich Outcome Container -->
+  <div id="txOutcomeContainer" class="vc-hidden" aria-live="polite" style="margin-top: var(--space-4);"></div>
 
+  <!-- Confirmation Modal for Large Debits / Transfers -->
+  <div id="confirmTxModal" class="vc-modal-backdrop vc-hidden" role="dialog" aria-modal="true" aria-labelledby="confirmTxTitle">
+    <div class="vc-modal vc-glass-3">
+      <div class="vc-modal-head">
+        <h2 id="confirmTxTitle">Confirm wallet debit</h2>
+        <button type="button" class="btn btn-ghost btn-icon" data-close-modal="confirmTxModal" aria-label="Cancel confirmation">
+          <th:block th:replace="~{fragments/icons :: vc-icon('close', 'vc-icon-sm')}" />
+        </button>
+      </div>
+      <p id="confirmTxBody" class="t-ink-2">Please double-check the transfer details before posting.</p>
+      <div class="vc-modal-actions">
+        <button type="button" class="btn btn-secondary" data-close-modal="confirmTxModal">Go back</button>
+        <button type="button" id="confirmTxProceedBtn" class="btn btn-primary">Yes, submit now</button>
+      </div>
+    </div>
+  </div>
+</section>
 </body>
 </html>

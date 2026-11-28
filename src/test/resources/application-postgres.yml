@@ -1,0 +1,17 @@
+spring:
+  application:
+    name: vaultcore-postgres-test
+  datasource:
+    hikari:
+      maximum-pool-size: 8
+      connection-timeout: 15000
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+  flyway:
+    enabled: true
+
+vaultcore:
+  seed:
+    enabled: true

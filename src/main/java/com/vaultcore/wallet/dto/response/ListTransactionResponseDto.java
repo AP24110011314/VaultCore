@@ -11,7 +11,12 @@ public record ListTransactionResponseDto(
         Long amount,
         String assetCode,
         Status status,
-        Instant createdAt
+        Instant createdAt,
+        String direction,
+        String counterpartyEmail,
+        UUID reversedByTransactionId,
+        UUID originalTransactionId,
+        Long balanceAfter
 ) {
     public ListTransactionResponseDto(
             UUID transactionId,
@@ -19,6 +24,32 @@ public record ListTransactionResponseDto(
             Status status,
             Instant createdAt
     ) {
-        this(transactionId, transactionType, null, null, status, createdAt);
+        this(transactionId, transactionType, null, null, status, createdAt, null, null, null, null, null);
+    }
+
+    public ListTransactionResponseDto(
+            UUID transactionId,
+            TransactionType transactionType,
+            Long amount,
+            String assetCode,
+            Status status,
+            Instant createdAt
+    ) {
+        this(transactionId, transactionType, amount, assetCode, status, createdAt, null, null, null, null, null);
+    }
+
+    public ListTransactionResponseDto(
+            UUID transactionId,
+            TransactionType transactionType,
+            Long amount,
+            String assetCode,
+            Status status,
+            Instant createdAt,
+            String direction,
+            String counterpartyEmail,
+            UUID reversedByTransactionId,
+            UUID originalTransactionId
+    ) {
+        this(transactionId, transactionType, amount, assetCode, status, createdAt, direction, counterpartyEmail, reversedByTransactionId, originalTransactionId, null);
     }
 }
