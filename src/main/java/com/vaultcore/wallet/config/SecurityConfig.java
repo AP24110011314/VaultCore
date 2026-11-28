@@ -44,7 +44,6 @@ public class SecurityConfig {
 
         @Bean
         public PasswordEncoder passwordEncoder() {
-                return new BCryptPasswordEncoder();
                 return new BCryptPasswordEncoder(12);
         }
 
@@ -67,7 +66,9 @@ public class SecurityConfig {
                 .roles("ADMIN", "CLIENT")
                 .build();
         return new InMemoryUserDetailsManager(admin);
+    }
 
+    @Bean
         public RequestCache securityRequestCache() {
                 HttpSessionRequestCache cache = new HttpSessionRequestCache();
                 RequestMatcher ignored = new OrRequestMatcher(
@@ -149,27 +150,23 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.ignoringRequestMatchers(request -> {
                     String uri = request.getRequestURI();
                     String apiKey = request.getHeader(ApiKeyAuthFilter.API_KEY_HEADER);
-                    return uri != null && uri.startsWith("/api/") && apiKey != null && !apiKey.isBlank();
                     String authHeader = request.getHeader("Authorization");
                     boolean isBasic = authHeader != null && authHeader.startsWith("Basic ");
                     boolean hasSession = request.getRequestedSessionId() != null;
-                    return uri != null && uri.startsWith("/api/") && isBasic && !hasSession;
+                    return uri != null && uri.startsWith("/api/")
+                            && ((apiKey != null && !apiKey.isBlank()) || (isBasic && !hasSession));
                 }))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
-                        .requestMatchers("/css/**", "/js/**", "/img/**", "/favicon.svg", "/login", "/error", "/error/**").permitAll()
                         .requestMatchers("/css/**", "/js/**", "/img/**", "/favicon.svg",
                                 "/login", "/register", "/error", "/error/**").permitAll()
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs", "/v3/api-docs/**").permitAll()
                         .requestMatchers("/api/v1/users/lookup").hasAnyRole("USER", "ADMIN")
                         .requestMatchers("/admin", "/ui-kit", "/api/v1/admin/**", "/audit", "/api/v1/audit/**",
-                                "/api/v1/transactions/*/reverse", "/actuator/metrics", "/actuator/metrics/**", "/actuator/info")
                                 "/api/v1/users", "/api/v1/transactions/*/reverse",
                                 "/actuator/metrics", "/actuator/metrics/**", "/actuator/info")
                                 .hasRole("ADMIN")
-                        .requestMatchers("/api/**").hasAnyRole("CLIENT", "ADMIN")
-                        .anyRequest().hasAnyRole("CLIENT", "ADMIN")
-                        .requestMatchers("/api/**").hasAnyRole("USER", "ADMIN")
+                        .requestMatchers("/api/**").hasAnyRole("USER", "CLIENT", "ADMIN")
                         .anyRequest().hasAnyRole("USER", "ADMIN")
                 )
                 .formLogin(form -> form
@@ -215,7 +212,6 @@ public class SecurityConfig {
                                 (request, response, authException) ->
                                         writeErrorJson(response, objectMapper, HttpStatus.UNAUTHORIZED,
                                                 "Unauthorized", "Authentication required"),
-                                request -> isApiOrJsonRequest(request)
                                 SecurityConfig::isApiOrJsonRequest
                         )
                         .defaultAuthenticationEntryPointFor(
