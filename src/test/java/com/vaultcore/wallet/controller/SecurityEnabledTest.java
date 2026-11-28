@@ -146,6 +146,15 @@ class SecurityEnabledTest extends AbstractIntegrationTest {
         }
 
         @Test
+        void apiKeyAuthenticatesClientRequestsAndRejectsInvalidKeys() throws Exception {
+                mockMvc.perform(get("/api/v1/assets").header("X-API-Key", "test-client-api-key"))
+                                .andExpect(status().isOk());
+
+                mockMvc.perform(get("/api/v1/assets").header("X-API-Key", "invalid"))
+                                .andExpect(status().isUnauthorized());
+        }
+
+        @Test
         void formLoginRotatesSessionEnforcesCsrfAndProtectsAgainstOpenRedirects() throws Exception {
                 MockHttpSession preLoginSession = new MockHttpSession();
                 String oldId = preLoginSession.getId();

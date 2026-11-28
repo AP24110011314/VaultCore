@@ -18,14 +18,10 @@ import org.springframework.http.MediaType;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.core.userdetails.User;
-import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.config.annotation.web.configurers.HeadersConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
@@ -48,28 +44,7 @@ public class SecurityConfig {
         }
 
     @Bean
-    public UserDetailsService userDetailsService(
-            @Value("${vaultcore.security.enabled:false}") boolean securityEnabled,
-            @Value("${vaultcore.security.admin-username:admin}") String adminUsername,
-            @Value("${vaultcore.security.admin-password:}") String adminPassword,
-            PasswordEncoder passwordEncoder) {
-        if (!securityEnabled) {
-            return new InMemoryUserDetailsManager();
-        }
-        if (adminPassword == null || adminPassword.isBlank()) {
-            throw new IllegalStateException(
-                    "VAULTCORE_ADMIN_PASSWORD must be set when vaultcore.security.enabled=true");
-        }
-        UserDetails admin = User.builder()
-                .username(adminUsername)
-                .password(passwordEncoder.encode(adminPassword))
-                .roles("ADMIN", "CLIENT")
-                .build();
-        return new InMemoryUserDetailsManager(admin);
-    }
-
-    @Bean
-        public RequestCache securityRequestCache() {
+    public RequestCache securityRequestCache() {
                 HttpSessionRequestCache cache = new HttpSessionRequestCache();
                 RequestMatcher ignored = new OrRequestMatcher(
                                 request -> request.getRequestURI() != null
@@ -182,7 +157,8 @@ public class SecurityConfig {
                         .invalidateHttpSession(true)
                         .deleteCookies("JSESSIONID")
                         .clearAuthentication(true)
-                        .logoutSuccessUrl("/login?logout")
+                        .logoutSuccessHandler((request, response, authentication) ->
+                                response.sendRedirect("/login?logout"))
                         .permitAll()
                 )
                 .sessionManagement(session -> session
@@ -223,7 +199,6 @@ public class SecurityConfig {
                                 writeErrorJson(response, objectMapper, HttpStatus.FORBIDDEN,
                                         "Forbidden", "Insufficient permissions for this resource");
                             } else {
-                                response.sendError(HttpStatus.FORBIDDEN.value(), "Access Denied");
                                 response.setStatus(HttpStatus.FORBIDDEN.value());
                                 request.getRequestDispatcher("/error/403").forward(request, response);
                             }
